@@ -1,0 +1,5843 @@
+{
+  "AgenticAI": {
+    "actions": {
+      "invokeAgent": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "promptIntent": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "name": "Skill",
+                  "type": "Entity"
+                },
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "sourceIp": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "geo": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "country": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "region": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "network": {
+                "type": "String",
+                "possibleValues": [
+                  "CORPORATE",
+                  "VPN",
+                  "INTERNET",
+                  "PRIVATE"
+                ],
+                "required": false,
+                "displayName": false
+              },
+              "authStrength": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "mfa": {
+                    "type": "Boolean",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "sessionAgeSeconds": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "assuranceLevel": {
+                    "type": "String",
+                    "possibleValues": [
+                      "AAL1",
+                      "AAL2",
+                      "AAL3"
+                    ],
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "rate": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "lastMinute": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastHour": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastDay": {
+                    "type": "Long",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "anomaly": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "score": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "reasons": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "approvalToken": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Identity::User",
+            "Identity::UserGroup",
+            "Agent",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "Agent"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "invokeModel": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "promptIntent": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "name": "Skill",
+                  "type": "Entity"
+                },
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "sourceIp": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "geo": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "country": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "region": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "network": {
+                "type": "String",
+                "possibleValues": [
+                  "CORPORATE",
+                  "VPN",
+                  "INTERNET",
+                  "PRIVATE"
+                ],
+                "required": false,
+                "displayName": false
+              },
+              "authStrength": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "mfa": {
+                    "type": "Boolean",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "sessionAgeSeconds": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "assuranceLevel": {
+                    "type": "String",
+                    "possibleValues": [
+                      "AAL1",
+                      "AAL2",
+                      "AAL3"
+                    ],
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "rate": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "lastMinute": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastHour": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastDay": {
+                    "type": "Long",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "anomaly": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "score": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "reasons": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "approvalToken": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Agent"
+          ],
+          "resourceTypes": [
+            "Model"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "invokeTool": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "promptIntent": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "name": "Skill",
+                  "type": "Entity"
+                },
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "sourceIp": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "geo": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "country": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "region": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "network": {
+                "type": "String",
+                "possibleValues": [
+                  "CORPORATE",
+                  "VPN",
+                  "INTERNET",
+                  "PRIVATE"
+                ],
+                "required": false,
+                "displayName": false
+              },
+              "authStrength": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "mfa": {
+                    "type": "Boolean",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "sessionAgeSeconds": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "assuranceLevel": {
+                    "type": "String",
+                    "possibleValues": [
+                      "AAL1",
+                      "AAL2",
+                      "AAL3"
+                    ],
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "rate": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "lastMinute": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastHour": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastDay": {
+                    "type": "Long",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "anomaly": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "score": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "reasons": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "approvalToken": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Agent",
+            "Identity::User",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "Tool"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "listTools": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "promptIntent": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "name": "Skill",
+                  "type": "Entity"
+                },
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "sourceIp": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "geo": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "country": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "region": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "network": {
+                "type": "String",
+                "possibleValues": [
+                  "CORPORATE",
+                  "VPN",
+                  "INTERNET",
+                  "PRIVATE"
+                ],
+                "required": false,
+                "displayName": false
+              },
+              "authStrength": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "mfa": {
+                    "type": "Boolean",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "sessionAgeSeconds": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "assuranceLevel": {
+                    "type": "String",
+                    "possibleValues": [
+                      "AAL1",
+                      "AAL2",
+                      "AAL3"
+                    ],
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "rate": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "lastMinute": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastHour": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "lastDay": {
+                    "type": "Long",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "anomaly": {
+                "type": "Record",
+                "required": false,
+                "displayName": false,
+                "attributes": {
+                  "score": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "reasons": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "approvalToken": {
+                "type": "String",
+                "required": false,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Agent",
+            "Identity::User",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "MCPServer"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "read": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "http": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "method": {
+                    "type": "String",
+                    "possibleValues": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD",
+                      "OPTIONS"
+                    ],
+                    "required": true,
+                    "displayName": false
+                  },
+                  "path": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "operationId": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "queryParams": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "fields": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "type": "String"
+                },
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Identity::User",
+            "Identity::UserGroup",
+            "Agent",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "API"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "write": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "http": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "method": {
+                    "type": "String",
+                    "possibleValues": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD",
+                      "OPTIONS"
+                    ],
+                    "required": true,
+                    "displayName": false
+                  },
+                  "path": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "operationId": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "queryParams": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "fields": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "type": "String"
+                },
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Identity::User",
+            "Identity::UserGroup",
+            "Agent",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "API"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "delete": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "http": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "method": {
+                    "type": "String",
+                    "possibleValues": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD",
+                      "OPTIONS"
+                    ],
+                    "required": true,
+                    "displayName": false
+                  },
+                  "path": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "operationId": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  },
+                  "queryParams": {
+                    "type": "Set",
+                    "required": false,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  }
+                }
+              },
+              "fields": {
+                "type": "Set",
+                "required": false,
+                "element": {
+                  "type": "String"
+                },
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Identity::User",
+            "Identity::UserGroup",
+            "Agent",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "API"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "readKnowledgeSource": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Agent",
+            "Identity::User"
+          ],
+          "resourceTypes": [
+            "KnowledgeSource"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      },
+      "useCredential": {
+        "appliesTo": {
+          "context": {
+            "attributes": {
+              "onBehalfOf": {
+                "type": "Entity",
+                "name": "Identity::User",
+                "required": false,
+                "displayName": false
+              },
+              "chain": {
+                "type": "Record",
+                "required": true,
+                "displayName": false,
+                "attributes": {
+                  "depth": {
+                    "type": "Long",
+                    "required": true,
+                    "displayName": false
+                  },
+                  "ancestors": {
+                    "type": "Set",
+                    "required": true,
+                    "element": {
+                      "type": "String"
+                    },
+                    "displayName": false
+                  },
+                  "rootPrincipalType": {
+                    "type": "String",
+                    "required": false,
+                    "displayName": false
+                  }
+                }
+              },
+              "timestamp": {
+                "type": "Long",
+                "required": true,
+                "displayName": false
+              },
+              "environment": {
+                "type": "String",
+                "possibleValues": [
+                  "PROD",
+                  "STAGING",
+                  "DEV",
+                  "SANDBOX"
+                ],
+                "required": false,
+                "displayName": false
+              }
+            },
+            "type": "Record"
+          },
+          "principalTypes": [
+            "Agent",
+            "AppIdentity",
+            "ManagedIdentity"
+          ],
+          "resourceTypes": [
+            "AccessKey",
+            "Secret"
+          ]
+        },
+        "memberOf": [],
+        "admin": false
+      }
+    },
+    "entityTypes": {
+      "Skill": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "source": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "skillId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "version": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "intentTags": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "examplePrompts": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "inputModes": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "outputModes": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "dataClassification": {
+              "type": "String",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "requiredTools": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Tool",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "requiredScopes": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "requiresApproval": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "allowedPrincipals": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Identity::UserGroup",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "providedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "agentId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "state": {
+              "type": "String",
+              "possibleValues": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "updatedAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "declaredBy": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryProject": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentCardVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentProtocols": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "pathUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "entityId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Model": {
+        "shape": {
+          "attributes": {
+            "modelId": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "provider": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "version": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "dataResidency": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "modality": {
+              "type": "Set",
+              "possibleValues": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "embedding"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "allowedClassifications": {
+              "type": "Set",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "deprecated": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hostingProvider": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "deploymentName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "endpointUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "trainingDataUse": {
+              "type": "String",
+              "possibleValues": [
+                "NO",
+                "YES",
+                "OPT_OUT_AVAILABLE",
+                "UNKNOWN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "approvedForUse": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "sku": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "capacity": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "raiPolicyName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "provisioningState": {
+              "type": "String",
+              "possibleValues": [
+                "Succeeded",
+                "Failed",
+                "Creating",
+                "Updating",
+                "Deleting",
+                "Canceled"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "subscriptionId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceGroup": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Tool": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "toolType": {
+              "type": "String",
+              "possibleValues": [
+                "MCP",
+                "OPENAPI",
+                "FUNCTION",
+                "CODE",
+                "BROWSER",
+                "AGENT",
+                "RETRIEVAL",
+                "BUILTIN",
+                "WORKFLOW",
+                "HUMAN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "connectionType": {
+              "type": "String",
+              "possibleValues": [
+                "INTERNAL",
+                "EXTERNAL",
+                "LOCAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "scopes": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "dataClassification": {
+              "type": "String",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "requiresHumanApproval": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "version": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "deprecated": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "mcpServerId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "gatewayTargetId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "provider": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "backingApi": {
+              "type": "Entity",
+              "name": "API",
+              "required": false,
+              "displayName": false
+            },
+            "backingResourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sideEffect": {
+              "type": "String",
+              "possibleValues": [
+                "READ",
+                "WRITE",
+                "DELETE",
+                "EXECUTE",
+                "COMMUNICATE",
+                "PAY"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "blastRadius": {
+              "type": "String",
+              "possibleValues": [
+                "SELF",
+                "TEAM",
+                "ORG",
+                "EXTERNAL",
+                "CUSTOMER"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "reversible": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "approvalPolicyRef": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "requiredPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "guardrailsApplied": {
+              "type": "Set",
+              "possibleValues": [
+                "PROMPT_INJECTION",
+                "PII_REDACTION",
+                "CONTENT_FILTER",
+                "TOOL_ALLOWLIST",
+                "OUTPUT_SCHEMA",
+                "RATE_CAP",
+                "GROUNDEDNESS",
+                "JAILBREAK_DETECT"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "rateLimitPerMinute": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "timeoutMs": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "credentialProvider": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "toolCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "managedIdentities": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "ManagedIdentity",
+                "type": "Entity"
+              },
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        },
+        "memberOfTypes": [
+          "MCPServer"
+        ]
+      },
+      "MCPServer": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "transport": {
+              "type": "String",
+              "possibleValues": [
+                "streamable-http",
+                "sse",
+                "stdio",
+                "websocket"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "baseUrl": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "connectionType": {
+              "type": "String",
+              "possibleValues": [
+                "INTERNAL",
+                "EXTERNAL",
+                "LOCAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "trustTier": {
+              "type": "String",
+              "possibleValues": [
+                "TRUSTED",
+                "PARTNER",
+                "PUBLIC",
+                "UNTRUSTED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "allowedDataClassifications": {
+              "type": "Set",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "mcpServerId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "serverVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "hostingLocation": {
+              "type": "String",
+              "possibleValues": [
+                "CLOUD",
+                "ON_PREM",
+                "LOCALHOST",
+                "ENDPOINT"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "command": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "commandArgs": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "envVarNames": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "endpointUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "packageIdentifier": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "packageVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "declaredFilesystemScope": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "authRequired": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "authorizationSchemes": {
+              "type": "Set",
+              "possibleValues": [
+                "ENTRA",
+                "OAUTH2",
+                "API_KEY",
+                "BEARER",
+                "BASIC",
+                "SIGV4",
+                "MTLS",
+                "NONE"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "toolCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "toolList": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Tool",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "gatewayId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "gatewayArn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "targetCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredOnHosts": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Host",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "configuredIn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "configFilePath": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "boundSecrets": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Secret",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "authorizerType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "managedIdentities": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "ManagedIdentity",
+                "type": "Entity"
+              },
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "API": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "baseUrl": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "endpoint": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "operationId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "dataClassification": {
+              "type": "String",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "rateLimit": {
+              "type": "Record",
+              "required": false,
+              "displayName": false,
+              "attributes": {
+                "perMinute": {
+                  "type": "Long",
+                  "required": true,
+                  "displayName": false
+                },
+                "perHour": {
+                  "type": "Long",
+                  "required": true,
+                  "displayName": false
+                },
+                "perDay": {
+                  "type": "Long",
+                  "required": false,
+                  "displayName": false
+                }
+              }
+            },
+            "apiId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "httpMethod": {
+              "type": "String",
+              "possibleValues": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "HEAD",
+                "OPTIONS"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "openApiSpecUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "authorizationSchemes": {
+              "type": "Set",
+              "possibleValues": [
+                "ENTRA",
+                "OAUTH2",
+                "API_KEY",
+                "BEARER",
+                "BASIC",
+                "SIGV4",
+                "MTLS",
+                "NONE"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "credentialLocation": {
+              "type": "String",
+              "possibleValues": [
+                "HEADER",
+                "QUERY",
+                "PATH",
+                "BODY",
+                "NONE"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "credentialParameterName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "requestFields": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "isExternal": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Agent": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "status": {
+              "type": "String",
+              "possibleValues": [
+                "ACTIVE",
+                "INACTIVE",
+                "DEPRECATED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "skills": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Skill",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "pathUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "version": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "maxChainDepth": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "dataClassificationCeiling": {
+              "type": "String",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET",
+                "HIPAA"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentGuid": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "versionLabel": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "versionHistory": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "versionSelectorType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "versionTrafficPercentage": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "createdAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "modifiedAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "logo": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentCardUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentCardVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "agentType": {
+              "type": "String",
+              "possibleValues": [
+                "ASSISTANT",
+                "SUPERVISOR",
+                "ROUTER",
+                "WORKER",
+                "COPILOT",
+                "AUTONOMOUS_TASK",
+                "EVALUATOR",
+                "IDE_ASSISTANT"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "autonomyLevel": {
+              "type": "String",
+              "possibleValues": [
+                "SUGGEST_ONLY",
+                "ACT_WITH_APPROVAL",
+                "ACT_AUTONOMOUS"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "interactionMode": {
+              "type": "String",
+              "possibleValues": [
+                "CHAT",
+                "API",
+                "VOICE",
+                "BATCH",
+                "EMBEDDED_IDE"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "humanInLoop": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "definitionKind": {
+              "type": "String",
+              "possibleValues": [
+                "prompt",
+                "workflow",
+                "code",
+                "hosted"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "instructions": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "instructionsRevision": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "temperature": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "memoryScope": {
+              "type": "String",
+              "possibleValues": [
+                "NONE",
+                "SESSION",
+                "USER",
+                "ORG"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "voiceEnabled": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hostingPlatform": {
+              "type": "String",
+              "possibleValues": [
+                "BEDROCK_AGENTCORE",
+                "AZURE_AI_FOUNDRY",
+                "COPILOT_STUDIO",
+                "VERTEX_AI",
+                "OPENAI_ASSISTANTS",
+                "SELF_HOSTED",
+                "DESKTOP",
+                "IDE",
+                "CLI"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "runtimeKind": {
+              "type": "String",
+              "possibleValues": [
+                "MANAGED_RUNTIME",
+                "GATEWAY",
+                "SELF_HOSTED_SERVICE",
+                "DESKTOP_APP",
+                "IDE_EXTENSION",
+                "CLI",
+                "WORKFLOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "framework": {
+              "type": "String",
+              "possibleValues": [
+                "LANGGRAPH",
+                "STRANDS",
+                "SEMANTIC_KERNEL",
+                "CREWAI",
+                "AUTOGEN",
+                "GOOGLE_ADK",
+                "BEDROCK_AGENTS",
+                "COPILOT_STUDIO",
+                "LANGCHAIN",
+                "CUSTOM",
+                "NONE"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "deploymentModel": {
+              "type": "String",
+              "possibleValues": [
+                "VENDOR_MANAGED",
+                "SELF_HOSTED",
+                "SAAS",
+                "LOCAL_ENDPOINT"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "resourceGroup": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "protocols": {
+              "type": "Set",
+              "possibleValues": [
+                "a2a",
+                "responses",
+                "mcp",
+                "http",
+                "openai-compatible",
+                "grpc"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "networkExposure": {
+              "type": "String",
+              "possibleValues": [
+                "PRIVATE",
+                "VPC",
+                "INTERNAL",
+                "INTERNET"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "tools": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Tool",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "mcpServers": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "MCPServer",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "models": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Model",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "primaryModel": {
+              "type": "Entity",
+              "name": "Model",
+              "required": false,
+              "displayName": false
+            },
+            "modelId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "allowedDelegates": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "knowledgeSources": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "KnowledgeSource",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "builtinTools": {
+              "type": "Set",
+              "possibleValues": [
+                "web_search",
+                "code_interpreter",
+                "file_search",
+                "computer_use",
+                "image_generation",
+                "voice",
+                "sharepoint_grounding"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "toolCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "workloadIdentityType": {
+              "type": "String",
+              "possibleValues": [
+                "MANAGED_IDENTITY",
+                "IAM_ROLE",
+                "SERVICE_PRINCIPAL",
+                "USER_DELEGATED",
+                "NONE"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "instancePrincipalId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "instanceClientId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "blueprintId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "blueprintType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "blueprintPrincipalId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "blueprintClientId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "authorizationSchemes": {
+              "type": "Set",
+              "possibleValues": [
+                "ENTRA",
+                "OAUTH2",
+                "API_KEY",
+                "BEARER",
+                "BASIC",
+                "SIGV4",
+                "MTLS",
+                "NONE"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "executionRole": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "onBehalfOfSupported": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "allowedDataClassifications": {
+              "type": "Set",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "egressAllowed": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "guardrails": {
+              "type": "Set",
+              "possibleValues": [
+                "PROMPT_INJECTION",
+                "PII_REDACTION",
+                "CONTENT_FILTER",
+                "TOOL_ALLOWLIST",
+                "OUTPUT_SCHEMA",
+                "RATE_CAP",
+                "GROUNDEDNESS",
+                "JAILBREAK_DETECT"
+              ],
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "dataResidency": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "retentionDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "auditLoggingEnabled": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "observedOnHosts": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Host",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "primaryHost": {
+              "type": "Entity",
+              "name": "Host",
+              "required": false,
+              "displayName": false
+            },
+            "installPath": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "processName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "binaryHash": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "codeSigningIdentity": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "appCategory": {
+              "type": "String",
+              "possibleValues": [
+                "IDE",
+                "DESKTOP_APP",
+                "TERMINAL",
+                "BROWSER_EXTENSION",
+                "SERVICE"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "installedVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "localMcpConfigPaths": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "deviceCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "assertionType": {
+              "type": "String",
+              "possibleValues": [
+                "REGISTERED",
+                "OBSERVED",
+                "DECLARED",
+                "INFERRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "confidence": {
+              "type": "String",
+              "possibleValues": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastActive": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "externalId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "tags": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "appIdentities": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "AppIdentity",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "managedIdentities": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "ManagedIdentity",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "secrets": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Secret",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "networkMode": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "inferenceRegion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "idleSessionTTLInSeconds": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "guardrailConfigured": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "modelSource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "modelDriftStatus": {
+              "type": "String",
+              "possibleValues": [
+                "Match",
+                "ObservedOnly",
+                "DeclaredOnly",
+                "Drift",
+                "Unknown"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "residencyDrift": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "resolvedOwner": {
+              "type": "Entity",
+              "name": "Identity::User",
+              "required": false,
+              "displayName": false
+            },
+            "ownerConfidence": {
+              "type": "String",
+              "possibleValues": [
+                "High",
+                "Medium",
+                "Low",
+                "Unresolved"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "ownerSource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryProject": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "foundryName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Host": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "hostId": {
+              "type": "String",
+              "required": true,
+              "displayName": false
+            },
+            "osPlatform": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "osVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "primaryUser": {
+              "type": "Entity",
+              "name": "Identity::User",
+              "required": false,
+              "displayName": false
+            },
+            "users": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "edrAgentVersion": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "managed": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "complianceStatus": {
+              "type": "String",
+              "possibleValues": [
+                "COMPLIANT",
+                "NON_COMPLIANT",
+                "UNKNOWN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "diskEncrypted": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "installedAgents": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "localMcpServers": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "MCPServer",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "aiAppCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "mcpConfigPaths": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "KnowledgeSource": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceType": {
+              "type": "String",
+              "possibleValues": [
+                "SHAREPOINT",
+                "S3",
+                "BLOB_STORAGE",
+                "VECTOR_INDEX",
+                "CONFLUENCE",
+                "DATABASE",
+                "WEB",
+                "FILE_UPLOAD"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "locationUri": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "dataClassification": {
+              "type": "String",
+              "possibleValues": [
+                "PUBLIC",
+                "INTERNAL",
+                "CONFIDENTIAL",
+                "PII",
+                "PHI",
+                "PCI",
+                "SECRET"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sensitivityLabels": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "containsPii": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "dataResidency": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "permissionTrimmed": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "accessModel": {
+              "type": "String",
+              "possibleValues": [
+                "AGENT_IDENTITY",
+                "ON_BEHALF_OF_USER",
+                "SHARED_SERVICE_ACCOUNT"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "documentCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "lastIndexedAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "accessedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "backingSecret": {
+              "type": "Entity",
+              "name": "Secret",
+              "required": false,
+              "displayName": false
+            },
+            "backingIdentity": {
+              "type": "Entity",
+              "name": "ManagedIdentity",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "AppIdentity": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nhiType": {
+              "type": "String",
+              "possibleValues": [
+                "APP_IDENTITY",
+                "MANAGED_IDENTITY",
+                "ACCESS_KEY",
+                "SECRET",
+                "SERVICE_ACCOUNT",
+                "CERTIFICATE",
+                "SSH_KEY",
+                "TOKEN",
+                "WORKLOAD_IDENTITY",
+                "IAM_ROLE",
+                "OAUTH_CREDENTIAL_PROVIDER",
+                "M2M_CREDENTIAL"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "platform": {
+              "type": "String",
+              "possibleValues": [
+                "AWS",
+                "AZURE",
+                "GCP",
+                "ENTRA_ID",
+                "OKTA",
+                "GITHUB",
+                "GITLAB",
+                "KUBERNETES",
+                "HASHICORP_VAULT",
+                "DATABRICKS",
+                "SNOWFLAKE",
+                "SALESFORCE",
+                "ON_PREM",
+                "OTHER"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "lastActive": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "permissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "roles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "tags": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "status": {
+              "type": "String",
+              "possibleValues": [
+                "ACTIVE",
+                "INACTIVE",
+                "DISABLED",
+                "EXPIRED",
+                "ORPHANED",
+                "ROTATION_PENDING"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "createdOn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialSource": {
+              "type": "String",
+              "possibleValues": [
+                "KEY_VAULT",
+                "SECRETS_MANAGER",
+                "TOKEN_VAULT",
+                "PARAMETER_STORE",
+                "ENV_VAR",
+                "PLAINTEXT_CONFIG",
+                "HARDCODED",
+                "PLATFORM_MANAGED",
+                "UNKNOWN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "lastRotated": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialType": {
+              "type": "String",
+              "possibleValues": [
+                "PASSWORD",
+                "CLIENT_SECRET",
+                "CERTIFICATE",
+                "API_KEY",
+                "ACCESS_KEY",
+                "SSH_KEY",
+                "TOKEN",
+                "FEDERATED_CREDENTIAL",
+                "PLATFORM_MANAGED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "credentialCreatedOn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialExpiry": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "tenantId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "rotationPolicyDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "assertionType": {
+              "type": "String",
+              "possibleValues": [
+                "REGISTERED",
+                "OBSERVED",
+                "DECLARED",
+                "INFERRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "confidence": {
+              "type": "String",
+              "possibleValues": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "targetSystem": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "delegationMode": {
+              "type": "String",
+              "possibleValues": [
+                "APP_ONLY",
+                "DELEGATED_USER",
+                "HYBRID"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "grantsAccessTo": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "KnowledgeSource",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "subType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedFor": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedInbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedOutbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedByType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByAgents": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "hasSecret": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "clientId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "clientSecretArn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "authenticationMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "oauthFlows": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "accessTokenValidity": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "refreshTokenValidity": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "tokenValidityUnits": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "tokenRevocationEnabled": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "poolId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "poolName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "vendor": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "secretPosture": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "secretOwnership": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "unusableMissingSecret": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "objectId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "ownedByMicrosoft": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "staleUnusedIdentity": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "noSignInInReportingWindow": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "daysSinceLastSignIn": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "applicationPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "delegatedPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "directoryRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "azureRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "azureRoleAssignments": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "privilegedPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedPermission": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "privilegedDirectoryRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedDirectoryRole": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "privilegedAzureRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedAzureRole": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasWildcardAction": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasSubscriptionScopedPrivilege": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphaned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphanReason": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "identityRole": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "unreadablePermissionSources": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "secretCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "certificateCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "daysUntilCredentialExpiry": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "ManagedIdentity": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nhiType": {
+              "type": "String",
+              "possibleValues": [
+                "APP_IDENTITY",
+                "MANAGED_IDENTITY",
+                "ACCESS_KEY",
+                "SECRET",
+                "SERVICE_ACCOUNT",
+                "CERTIFICATE",
+                "SSH_KEY",
+                "TOKEN",
+                "WORKLOAD_IDENTITY",
+                "IAM_ROLE",
+                "OAUTH_CREDENTIAL_PROVIDER",
+                "M2M_CREDENTIAL"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "platform": {
+              "type": "String",
+              "possibleValues": [
+                "AWS",
+                "AZURE",
+                "GCP",
+                "ENTRA_ID",
+                "OKTA",
+                "GITHUB",
+                "GITLAB",
+                "KUBERNETES",
+                "HASHICORP_VAULT",
+                "DATABRICKS",
+                "SNOWFLAKE",
+                "SALESFORCE",
+                "ON_PREM",
+                "OTHER"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "lastActive": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "permissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "roles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "tags": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "status": {
+              "type": "String",
+              "possibleValues": [
+                "ACTIVE",
+                "INACTIVE",
+                "DISABLED",
+                "EXPIRED",
+                "ORPHANED",
+                "ROTATION_PENDING"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "createdOn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialSource": {
+              "type": "String",
+              "possibleValues": [
+                "KEY_VAULT",
+                "SECRETS_MANAGER",
+                "TOKEN_VAULT",
+                "PARAMETER_STORE",
+                "ENV_VAR",
+                "PLAINTEXT_CONFIG",
+                "HARDCODED",
+                "PLATFORM_MANAGED",
+                "UNKNOWN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "rotationPolicyDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "assertionType": {
+              "type": "String",
+              "possibleValues": [
+                "REGISTERED",
+                "OBSERVED",
+                "DECLARED",
+                "INFERRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "confidence": {
+              "type": "String",
+              "possibleValues": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "targetSystem": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "delegationMode": {
+              "type": "String",
+              "possibleValues": [
+                "APP_ONLY",
+                "DELEGATED_USER",
+                "HYBRID"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "grantsAccessTo": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "KnowledgeSource",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "subType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedFor": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedInbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedOutbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedByType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByAgents": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "hasSecret": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "actions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "permissionResources": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "servicePrincipals": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasWildcardResource": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasServiceWildcardAction": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "appId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "tenantId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "identityType": {
+              "type": "String",
+              "possibleValues": [
+                "ManagedIdentity",
+                "Application",
+                "ServiceIdentity"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "objectId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "ownedByMicrosoft": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "staleUnusedIdentity": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "noSignInInReportingWindow": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "daysSinceLastSignIn": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "applicationPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "delegatedPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "directoryRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "azureRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "azureRoleAssignments": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "privilegedPermissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedPermission": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "privilegedDirectoryRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedDirectoryRole": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "privilegedAzureRoles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "hasPrivilegedAzureRole": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasWildcardAction": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasSubscriptionScopedPrivilege": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphaned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphanReason": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "identityRole": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "unreadablePermissionSources": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "secretCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "certificateCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "daysUntilCredentialExpiry": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "AccessKey": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nhiType": {
+              "type": "String",
+              "possibleValues": [
+                "APP_IDENTITY",
+                "MANAGED_IDENTITY",
+                "ACCESS_KEY",
+                "SECRET",
+                "SERVICE_ACCOUNT",
+                "CERTIFICATE",
+                "SSH_KEY",
+                "TOKEN",
+                "WORKLOAD_IDENTITY",
+                "IAM_ROLE",
+                "OAUTH_CREDENTIAL_PROVIDER",
+                "M2M_CREDENTIAL"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "platform": {
+              "type": "String",
+              "possibleValues": [
+                "AWS",
+                "AZURE",
+                "GCP",
+                "ENTRA_ID",
+                "OKTA",
+                "GITHUB",
+                "GITLAB",
+                "KUBERNETES",
+                "HASHICORP_VAULT",
+                "DATABRICKS",
+                "SNOWFLAKE",
+                "SALESFORCE",
+                "ON_PREM",
+                "OTHER"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "lastActive": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "permissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "roles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "tags": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "accessKey": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "accountId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "rotationPolicyDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "assertionType": {
+              "type": "String",
+              "possibleValues": [
+                "REGISTERED",
+                "OBSERVED",
+                "DECLARED",
+                "INFERRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "confidence": {
+              "type": "String",
+              "possibleValues": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "targetSystem": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "delegationMode": {
+              "type": "String",
+              "possibleValues": [
+                "APP_ONLY",
+                "DELEGATED_USER",
+                "HYBRID"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "grantsAccessTo": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "KnowledgeSource",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "subType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedFor": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedInbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedOutbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedByType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByAgents": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "hasSecret": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "keyId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "startDateTime": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "endDateTime": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "ownedByMicrosoft": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphaned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "identityRole": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "staleUnusedIdentity": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "noSignInInReportingWindow": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasPrivilegedPermission": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      },
+      "Secret": {
+        "shape": {
+          "attributes": {
+            "name": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "nhiType": {
+              "type": "String",
+              "possibleValues": [
+                "APP_IDENTITY",
+                "MANAGED_IDENTITY",
+                "ACCESS_KEY",
+                "SECRET",
+                "SERVICE_ACCOUNT",
+                "CERTIFICATE",
+                "SSH_KEY",
+                "TOKEN",
+                "WORKLOAD_IDENTITY",
+                "IAM_ROLE",
+                "OAUTH_CREDENTIAL_PROVIDER",
+                "M2M_CREDENTIAL"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "platform": {
+              "type": "String",
+              "possibleValues": [
+                "AWS",
+                "AZURE",
+                "GCP",
+                "ENTRA_ID",
+                "OKTA",
+                "GITHUB",
+                "GITLAB",
+                "KUBERNETES",
+                "HASHICORP_VAULT",
+                "DATABRICKS",
+                "SNOWFLAKE",
+                "SALESFORCE",
+                "ON_PREM",
+                "OTHER"
+              ],
+              "required": true,
+              "displayName": false
+            },
+            "lastActive": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "permissions": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "roles": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "tags": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedBy": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "status": {
+              "type": "String",
+              "possibleValues": [
+                "ACTIVE",
+                "INACTIVE",
+                "DISABLED",
+                "EXPIRED",
+                "ORPHANED",
+                "ROTATION_PENDING"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "createdOn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialSource": {
+              "type": "String",
+              "possibleValues": [
+                "KEY_VAULT",
+                "SECRETS_MANAGER",
+                "TOKEN_VAULT",
+                "PARAMETER_STORE",
+                "ENV_VAR",
+                "PLAINTEXT_CONFIG",
+                "HARDCODED",
+                "PLATFORM_MANAGED",
+                "UNKNOWN"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "lastRotated": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialType": {
+              "type": "String",
+              "possibleValues": [
+                "PASSWORD",
+                "CLIENT_SECRET",
+                "CERTIFICATE",
+                "API_KEY",
+                "ACCESS_KEY",
+                "SSH_KEY",
+                "TOKEN",
+                "FEDERATED_CREDENTIAL",
+                "PLATFORM_MANAGED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "credentialCreatedOn": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "credentialExpiry": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "rotationPolicyDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySourceType": {
+              "type": "String",
+              "possibleValues": [
+                "AI_AGENT_PLATFORM",
+                "AI_GATEWAY",
+                "AI_MODEL_PROVIDER",
+                "BROWSER_EXTENSION",
+                "DECLARED",
+                "ENDPOINT_MANAGEMENT",
+                "IDENTITY_DISCOVERY",
+                "IDE_HOOK",
+                "MCP_DISCOVERY",
+                "PROVIDER_COMPLIANCE_API"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "discoverySource": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveryMethod": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "assertionType": {
+              "type": "String",
+              "possibleValues": [
+                "REGISTERED",
+                "OBSERVED",
+                "DECLARED",
+                "INFERRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "confidence": {
+              "type": "String",
+              "possibleValues": [
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceRecordId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "discoveredAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "firstSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lastSeenAt": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "region": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "cloudAccount": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "resourceId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "lifecycle": {
+              "type": "String",
+              "possibleValues": [
+                "DISCOVERED",
+                "UNDER_REVIEW",
+                "APPROVED",
+                "ONBOARDED",
+                "QUARANTINED",
+                "DEPRECATED",
+                "RETIRED"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sanctioned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "targetSystem": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "delegationMode": {
+              "type": "String",
+              "possibleValues": [
+                "APP_ONLY",
+                "DELEGATED_USER",
+                "HYBRID"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "grantsAccessTo": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "KnowledgeSource",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "nativeStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "subType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedFor": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedInbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedOutbound": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "usedByType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "usedByAgents": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Agent",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "hasSecret": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "keyId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "startDateTime": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "endDateTime": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "ownedByMicrosoft": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "orphaned": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "identityRole": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "staleUnusedIdentity": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "noSignInInReportingWindow": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasPrivilegedPermission": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      }
+    }
+  },
+  "Identity": {
+    "actions": {},
+    "entityTypes": {
+      "User": {
+        "shape": {
+          "attributes": {
+            "externalId": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "nickName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "profileUrl": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "title": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "userType": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "preferredLanguage": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "locale": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "timezone": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "active": {
+              "type": "Boolean",
+              "required": true,
+              "displayName": false
+            },
+            "name": {
+              "type": "Name",
+              "required": true,
+              "displayName": false
+            },
+            "emails": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "Email"
+              },
+              "displayName": false
+            },
+            "phoneNumbers": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "PhoneNumber"
+              },
+              "displayName": false
+            },
+            "department": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "manager": {
+              "type": "Entity",
+              "name": "Identity::User",
+              "required": false,
+              "displayName": false
+            },
+            "riskTier": {
+              "type": "String",
+              "possibleValues": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "memberOfGroups": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "name": "Identity::UserGroup",
+                "type": "Entity"
+              },
+              "displayName": false
+            },
+            "identitySource": {
+              "type": "String",
+              "possibleValues": [
+                "Cognito",
+                "IAM",
+                "IdentityCenter"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceScope": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "userStatus": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "poolName": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "poolMfaConfiguration": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "mfaEnforcedAtPool": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "mfaEnabled": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "hasLongLivedCredential": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "activeAccessKeys": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "oldestActiveKeyAgeDays": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            },
+            "hasStaleUnusedKey": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "consoleAccessObserved": {
+              "type": "Boolean",
+              "required": false,
+              "displayName": false
+            },
+            "passwordLastUsed": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "policies": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "tags": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        },
+        "memberOfTypes": [
+          "UserGroup"
+        ]
+      },
+      "UserGroup": {
+        "shape": {
+          "attributes": {
+            "schemas": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "String"
+              },
+              "displayName": false
+            },
+            "displayName": {
+              "type": "String",
+              "required": true,
+              "displayName": true
+            },
+            "members": {
+              "type": "Set",
+              "required": false,
+              "element": {
+                "type": "Member"
+              },
+              "displayName": false
+            },
+            "identitySource": {
+              "type": "String",
+              "possibleValues": [
+                "Cognito",
+                "IAM",
+                "IdentityCenter"
+              ],
+              "required": false,
+              "displayName": false
+            },
+            "sourceScope": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "description": {
+              "type": "String",
+              "required": false,
+              "displayName": false
+            },
+            "memberCount": {
+              "type": "Long",
+              "required": false,
+              "displayName": false
+            }
+          },
+          "type": "Record"
+        }
+      }
+    },
+    "commonTypes": {
+      "Name": {
+        "type": "Record",
+        "attributes": {
+          "formatted": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "familyName": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "givenName": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "middleName": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "honorificPrefix": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "honorificSuffix": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          }
+        }
+      },
+      "Email": {
+        "type": "Record",
+        "attributes": {
+          "value": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "type": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "primary": {
+            "type": "Boolean",
+            "required": true,
+            "displayName": false
+          }
+        }
+      },
+      "PhoneNumber": {
+        "type": "Record",
+        "attributes": {
+          "value": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "type": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          }
+        }
+      },
+      "Member": {
+        "type": "Record",
+        "attributes": {
+          "value": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "ref": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          },
+          "display": {
+            "type": "String",
+            "required": true,
+            "displayName": false
+          }
+        }
+      }
+    }
+  }
+}

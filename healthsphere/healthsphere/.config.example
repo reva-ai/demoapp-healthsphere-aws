@@ -1,0 +1,109 @@
+# HealthSphere clinical app — per-host configuration.
+#
+# Copy to `.config` and fill in. Sourced as shell by run.sh; `.config` is
+# gitignored — never commit real credentials.
+#
+# QUOTE ANY VALUE CONTAINING SPACES. This file is sourced, so an unquoted
+# `FOO=a b` is a command and bash reports "command not found: b", which does
+# not obviously point back here.
+#
+# WHAT RUNS WHERE. Only this Node app runs on the box. The three LangGraph
+# agents are AgentCore runtimes in AWS and the Bedrock model is called by THEM,
+# not by this app. So there is no Python venv, no MCP server, and no model
+# credential here — but there IS an AWS credential, because the app has to
+# invoke the supervisor DIRECTLY (legacy mode); in gateway mode the clinician's
+# Cognito access token authenticates the call instead.
+
+# ═══ Ports ══════════════════════════════════════════════════════════════════
+# Any free local port. connect-stack.sh sets it from --public-url.
+HEALTHSPHERE_APP_PORT=8500
+
+# This box's externally-reachable base URL. Used for OAuth redirects and for
+# the link in the Slack approval card. Must match what the browser actually
+# uses — behind nginx that is the public https:// host, not localhost.
+PUBLIC_BASE_URL=http://localhost:8500
+APP_PUBLIC_URL=http://localhost:8500
+
+# Signs session cookies. run.sh generates one on first start and writes it
+# back here. Unset, the app falls back to a hardcoded literal and cookies are
+# forgeable by anyone who has read the source.
+HS_SESSION_SECRET=
+
+# Send / to /healthsphere instead of the Reva dashboard.
+HS_ROOT_REDIRECT=true
+
+# ═══ AWS — to invoke the AgentCore supervisor ═══════════════════════════════
+# Needs bedrock-agentcore:InvokeAgentRuntime on the runtime-ENDPOINT ARN:
+#   arn:aws:bedrock-agentcore:<region>:<account-id>:runtime/<id>/runtime-endpoint/*
+# The bare runtime ARN does NOT match and the denial reads as a missing action
+# rather than an unmatched resource. See healthsphere-agents/aws/README.md.
+#
+# The key must be in the SAME account as the ARN below. run.sh checks this.
+AWS_REGION=us-west-2
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+
+# ═══ How the app reaches the supervisor — pick ONE ═══════════════════════════
+# GATEWAY (current): the runtimes' resource policy only admits the gateway's
+# role, so a direct invoke is refused. Leave HS_SUPERVISOR_ARN EMPTY — when it
+# is set the app invokes the runtime directly, chat and approval replay alike.
+GATEWAY_LIVE=true
+# Written by healthsphere/quickstart/connect-stack.sh from the stack's outputs.
+GATEWAY_URL=
+SUPERVISOR_TARGET=clinical-orders
+HS_SUPERVISOR_ARN=
+
+# DIRECT (legacy, only if the runtime lock is removed):
+# HS_SUPERVISOR_ARN=arn:aws:bedrock-agentcore:<region>:<account-id>:runtime/<clinical_orders_agent-id>
+# GATEWAY_LIVE=false
+
+# ═══ Reva runtime token — whose credential authorizes a turn ═════════════════
+# browser (default) step 1 of sign-in, before choosing a clinician: the policy
+#                   store's runtime token is pasted on /healthsphere/signin. It
+#                   is held in the session and sent in every supervisor
+#                   invocation as `reva_token`. No token is in this file or on
+#                   the runtimes.
+# config            the runtimes carry one RTG_AUTH_TOKEN for everyone.
+# MUST match how the agents were deployed (healthsphere-agents/deploy.sh): a
+# browser-mode runtime refuses every hop from an app that sends no token.
+REVA_TOKEN_SOURCE=browser
+
+# ═══ Cognito — sign-in ══════════════════════════════════════════════════════
+# All five values are written by healthsphere/quickstart/connect-stack.sh from
+# the stack's outputs (the Cognito pool the stack created).
+#
+# COGNITO_REDIRECT_URI must be registered as a callback URL on the app client,
+# and must start with APP_PUBLIC_URL. Moving this app to a new host means
+# adding that host's callback in Cognito first, or sign-in fails with a
+# redirect mismatch.
+COGNITO_ISSUER=
+COGNITO_USER_POOL_ID=
+COGNITO_CLIENT_ID=
+COGNITO_DOMAIN=
+COGNITO_REDIRECT_URI=http://localhost:8500/healthsphere/auth/callback
+COGNITO_SCOPES="email openid phone"
+
+# ═══ Slack approvals — optional ═════════════════════════════════════════════
+# Unset, the Slack leg is off and approvals still work through the in-app
+# queue. The signing secret is the ONLY authentication on
+# /healthsphere/slack/interactivity, so treat it as a credential.
+#
+# Slack must be able to REACH this box: set the app's interactivity request URL
+# to https://<public-host>/healthsphere/slack/interactivity. On a laptop that
+# needs a tunnel; on the demo box it needs nginx and a cert.
+SLACK_BOT_TOKEN=
+SLACK_SIGNING_SECRET=
+SLACK_APPROVALS_CHANNEL=
+
+# slackEmail=clinicianEmail pairs. Real Slack accounts are on a corporate
+# domain while the demo clinicians are Cognito users on healthsphere.com, so
+# without a mapping every approver is unattributable and every decision is
+# refused. Empty in a deployment where the two directories are the same.
+# Example: SLACK_APPROVER_MAP="you@yourcompany.com=emma.davis@healthsphere.com,colleague@yourcompany.com=sarah.johnson@healthsphere.com"
+SLACK_APPROVER_MAP=
+
+# Forbid self-approval. Off for a demo so one person can drive both halves;
+# the original spec requires it and calls it non-negotiable. Turn it on
+# anywhere real. Note the Slack card claims a second clinician is required
+# regardless of this setting.
+HS_HITL_MAKER_CHECKER=false

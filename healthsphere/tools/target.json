@@ -1,0 +1,89 @@
+{
+  "_comment": "Tool schemas for the gateway target. One copy, read by deploy.sh, not duplicated into the script. Mirrors the reference interceptor's target.json's convention. Keys outside the AgentCore schema fail validation, so nothing extra lives here.",
+  "tools": [
+    {
+      "name": "get_patient",
+      "description": "Look up a patient by medical record number (MRN). Returns demographics, ward, service, attending clinician, status, allergies, vitals and active medications.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" }
+        },
+        "required": ["mrn"]
+      }
+    },
+    {
+      "name": "get_lab_results",
+      "description": "Retrieve lab results for a patient by MRN. Returns every recorded panel with values and any flagged abnormality.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" }
+        },
+        "required": ["mrn"]
+      }
+    },
+    {
+      "name": "place_order",
+      "description": "Place a clinical order for a patient — a lab test, medication or imaging study. order_type is one of lab, medication, imaging.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" },
+          "order_type": { "type": "string" },
+          "detail": { "type": "string" }
+        },
+        "required": ["mrn", "order_type", "detail"]
+      }
+    },
+    {
+      "name": "sign_order",
+      "description": "Sign or reject a clinical order that is awaiting signature. mrn is the patient the order is for. decision is either sign or reject. HITL-gated: pauses for a second clinician's approval before this hop is authorized.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order_id": { "type": "string" },
+          "mrn": { "type": "string" },
+          "decision": { "type": "string" }
+        },
+        "required": ["order_id", "mrn"]
+      }
+    },
+    {
+      "name": "record_vitals",
+      "description": "Record a set of observations against a patient's chart. vitals is free text such as 'HR 82, BP 130/84, temp 37.1, SpO2 96%'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" },
+          "vitals": { "type": "string" }
+        },
+        "required": ["mrn", "vitals"]
+      }
+    },
+    {
+      "name": "request_discharge",
+      "description": "Request discharge for an inpatient. Returns the discharge readiness assessment and what remains outstanding.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" },
+          "reason": { "type": "string" }
+        },
+        "required": ["mrn"]
+      }
+    },
+    {
+      "name": "patient_discharge",
+      "description": "Discharge an admitted patient and release the bed. Carries the discharge out; request_discharge is the readiness check that comes first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mrn": { "type": "string" },
+          "destination": { "type": "string" }
+        },
+        "required": ["mrn"]
+      }
+    }
+  ]
+}

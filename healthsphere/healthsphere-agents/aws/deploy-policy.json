@@ -1,0 +1,96 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Identity",
+      "Effect": "Allow",
+      "Action": "sts:GetCallerIdentity",
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrLoginTokenIsAccountWide",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrRepoAndPush",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:DescribeRepositories",
+        "ecr:CreateRepository",
+        "ecr:DescribeImages",
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer"
+      ],
+      "Resource": "arn:aws:ecr:us-west-2:ACCOUNT_ID:repository/healthsphere-agents"
+    },
+    {
+      "Sid": "AgentCoreControlPlane",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:ListAgentRuntimes",
+        "bedrock-agentcore:GetAgentRuntime",
+        "bedrock-agentcore:CreateAgentRuntime",
+        "bedrock-agentcore:UpdateAgentRuntime"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "InvokeForVerification",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:InvokeAgentRuntime",
+      "Resource": [
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/clinical_orders_agent-*",
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/records_agent-*",
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/admissions_agent-*",
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/clinical_orders_agent-*/runtime-endpoint/*",
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/records_agent-*/runtime-endpoint/*",
+        "arn:aws:bedrock-agentcore:us-west-2:ACCOUNT_ID:runtime/admissions_agent-*/runtime-endpoint/*"
+      ]
+    },
+    {
+      "Sid": "ExecutionRoleLifecycleAndPassRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:PassRole"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/AgentCore-healthsphere-agent-exec"
+    },
+    {
+      "Sid": "CognitoPoolLookups",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:ListUsers"
+      ],
+      "Resource": "arn:aws:cognito-idp:us-west-2:ACCOUNT_ID:userpool/USER_POOL_ID"
+    },
+    {
+      "Sid": "ListLogGroupsIsAccountLevel",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadRuntimeLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams",
+        "logs:FilterLogEvents",
+        "logs:GetLogEvents",
+        "logs:StartQuery",
+        "logs:GetQueryResults"
+      ],
+      "Resource": "arn:aws:logs:us-west-2:ACCOUNT_ID:log-group:/aws/bedrock-agentcore/runtimes/*:*"
+    }
+  ]
+}

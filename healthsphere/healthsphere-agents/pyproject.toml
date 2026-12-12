@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "healthsphere-langgraph"
+version = "0.1.0"
+description = "Three-agent LangGraph orchestration for HealthSphere on AgentCore Runtime"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "aws-opentelemetry-distro",
+    "bedrock-agentcore >= 1.9.1",
+    "boto3 >= 1.35.0",
+    "botocore[crt] >= 1.35.0",
+    "langgraph >= 0.2.0",
+    "langchain-aws >= 0.2.0",
+    "langchain-openai >= 0.2.0",
+    "langchain-core >= 0.3.0",
+    "langchain-mcp-adapters >= 0.1.0",
+    "mcp >= 1.19.0",
+    # Pinned, not floored. Each release is a coordinated SDK+PDP contract:
+    # cedar_context is only honoured by a matching PDP, and the guardrail score
+    # floor lives in RTG. A floating version would silently change what the
+    # authorization layer can express.
+    #
+    # NOTE FOR ANYONE RESOLVING THIS LOCALLY: the wheels declare
+    # `requires_python = <3.14,>=3.10`. On Python 3.14 the resolver cannot see
+    # 1.0.3 or later at all and silently falls back to 1.0.2 — `pip index
+    # versions` will tell you 1.0.2 is the latest release, which is wrong. The
+    # container is 3.13, so the build is unaffected. Check
+    # `reva_ai.__version__`, not the index.
+    "reva-ai-authz == 1.0.6",
+    # Imported directly by common/reva.py for the direct evaluation call, which
+    # must keep header names as written (urllib title-cases them). Already
+    # installed via the SDK; declared so it is not an accident of the tree.
+    "httpx >= 0.25",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

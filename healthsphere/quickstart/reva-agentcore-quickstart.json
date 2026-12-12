@@ -1,0 +1,3758 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Reva authorization for Amazon Bedrock AgentCore, quickstart: the interceptor Lambda (its code is uploaded afterwards by connect-stack.sh --deploy-interceptor, from the public Reva repository), its roles, the RTG token secret, a Cognito user pool with the HealthSphere sign-in users, the AgentCore Gateway with the interceptor attached and the HealthSphere tools registered on it, and Bedrock model access. Only RevaRtgToken is required; every name, role, policy prefix, permissions boundary and KMS key can be supplied or left to the defaults.",
+  "Metadata": {
+    "AWS::CloudFormation::Interface": {
+      "ParameterGroups": [
+        {
+          "Label": {
+            "default": "Reva RTG token (required)"
+          },
+          "Parameters": [
+            "RevaRtgToken"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Names and permissions boundary (all optional)"
+          },
+          "Parameters": [
+            "FunctionName",
+            "ExecutionRoleName",
+            "PolicyNamePrefix",
+            "PermissionsBoundaryArn"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Token secret (optional)"
+          },
+          "Parameters": [
+            "TokenSecretName",
+            "TokenSecretKey",
+            "TokenSecretKmsKeyArn",
+            "ExistingTokenSecretArn",
+            "ExistingTokenSecretName"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Reva RTG"
+          },
+          "Parameters": [
+            "RtgBaseUrl",
+            "RtgAuthMode",
+            "PromptKey"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Identity and policy mapping"
+          },
+          "Parameters": [
+            "UserClaim",
+            "TargetsJson",
+            "ContextMapJson"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Behaviour"
+          },
+          "Parameters": [
+            "FailOpen",
+            "MonitorMode",
+            "DebugLogging"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Function"
+          },
+          "Parameters": [
+            "FunctionTimeout",
+            "FunctionMemorySize",
+            "LogRetentionDays"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Gateway service role"
+          },
+          "Parameters": [
+            "GatewayServiceRoleName",
+            "CreateGatewayServiceRole"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Cognito identity (gateway authorizer)"
+          },
+          "Parameters": [
+            "CreateCognito",
+            "CognitoUserPoolName",
+            "CognitoDomainPrefix",
+            "HumanAppCallbackUrlsCsv",
+            "HumanAppLogoutUrlsCsv",
+            "TestUserUsernamesCsv"
+          ]
+        },
+        {
+          "Label": {
+            "default": "AgentCore Gateway"
+          },
+          "Parameters": [
+            "CreateAgentCoreGateway",
+            "AgentCoreGatewayName",
+            "ExistingGatewayIdentifier",
+            "CreateToolsTarget"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Bedrock model access"
+          },
+          "Parameters": [
+            "CreateModelAccess",
+            "FoundationModelIdsCsv"
+          ]
+        }
+      ]
+    }
+  },
+  "Parameters": {
+    "FunctionName": {
+      "Type": "String",
+      "AllowedPattern": "^$|^[A-Za-z0-9_-]{1,40}$",
+      "Description": "Optional. Name of the interceptor Lambda function (the helper functions are named from it). Empty uses reva-interceptor-<8 characters of the stack id>.",
+      "ConstraintDescription": "Empty, or 1 to 40 letters, numbers, - or _",
+      "Default": ""
+    },
+    "ExecutionRoleName": {
+      "Type": "String",
+      "AllowedPattern": "^$|^[A-Za-z0-9_+=,.@-]{1,50}$",
+      "Description": "Optional. Name of the interceptor's execution role (helper roles are this name plus _GATEWAY, _COGNITO, _MODELACCESS). Must not exist yet. Empty uses reva-interceptor-<id>-exec.",
+      "ConstraintDescription": "Empty, or 1 to 50 letters, numbers and + = , . @ - _",
+      "Default": ""
+    },
+    "PolicyNamePrefix": {
+      "Type": "String",
+      "AllowedPattern": "^$|^[A-Za-z0-9_+=,.@-]{1,100}$",
+      "Description": "Optional. Start of the names of the managed policies the stack creates (it adds ACCESS, INVOKE, GATEWAY, COGNITO, MODELACCESS). Must not exist yet. Empty uses reva-interceptor-<id>-.",
+      "ConstraintDescription": "Empty, or 1 to 100 letters, numbers and + = , . @ - _",
+      "Default": ""
+    },
+    "PermissionsBoundaryArn": {
+      "Type": "String",
+      "AllowedPattern": "^$|^arn:[a-z0-9-]+:iam::[0-9]{12}:policy/.+$",
+      "Description": "Optional. ARN of a permissions boundary to set on every role this stack creates. Leave empty if your account does not require one.",
+      "ConstraintDescription": "Empty, or an IAM policy ARN: arn:aws:iam::<account>:policy/<name>",
+      "Default": ""
+    },
+    "TokenSecretName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-zA-Z0-9/_+=.@-]{1,512}$",
+      "Description": "Optional. Name of the secret this stack creates for the Reva RTG token. Empty uses reva/reva-interceptor-<id>/rtg-token. Ignored when an existing secret is given. The secret is kept when the stack is deleted.",
+      "ConstraintDescription": "Empty, or 1 to 512 characters: letters, numbers and / _ + = . @ -"
+    },
+    "TokenSecretKey": {
+      "Type": "String",
+      "Default": "RTG_TOKEN",
+      "MinLength": 1,
+      "AllowedPattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "Description": "Name of the field inside the secret's JSON that holds the token (the function reads it as REVA_TOKEN_SECRET_KEY). Used for the secret this stack creates and for reading an existing one, whose field must have exactly this name. Keep it when you set the real token."
+    },
+    "TokenSecretKmsKeyArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/.+$",
+      "Description": "Optional. ARN of a customer-managed KMS key (the key, not the alias) that encrypts the token secret. Empty uses the account's default Secrets Manager key. Set it if your policies demand a customer key, or if an existing secret uses one."
+    },
+    "ExistingTokenSecretArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+$",
+      "Description": "Optional. Full ARN (with the -XXXXXX suffix) of an existing secret in this account and region. Use this or ExistingTokenSecretName, not both. When either is set, no secret is created or changed. The secret must hold the token under the field named by TokenSecretKey, or be the bare token."
+    },
+    "ExistingTokenSecretName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-zA-Z0-9/_+=.@-]{1,512}$",
+      "Description": "Optional. Name of an existing secret in this account and region; the function reads it by this name. Use this or ExistingTokenSecretArn, not both. When either is set, no secret is created or changed, and TokenSecretName is ignored. The secret must hold the token under the field named by TokenSecretKey, or be the bare token.",
+      "ConstraintDescription": "Empty, or 1 to 512 characters: letters, numbers and / _ + = . @ -"
+    },
+    "RtgBaseUrl": {
+      "Type": "String",
+      "Default": "https://api.reva.ai",
+      "AllowedPattern": "^https?://.+",
+      "Description": "Base URL of the Reva RTG. The evaluation path is added by the function.",
+      "ConstraintDescription": "Must start with https:// (or http:// for local testing)"
+    },
+    "RtgAuthMode": {
+      "Type": "String",
+      "Default": "api-token",
+      "AllowedValues": [
+        "api-token",
+        "bearer"
+      ],
+      "Description": "api-token sends the token as X-API-Token: Bearer <token>; bearer sends it as Authorization: Bearer <token>."
+    },
+    "PromptKey": {
+      "Type": "String",
+      "Default": "content",
+      "MinLength": 1,
+      "Description": "Name of the prompt field in the RTG request (default: content; older stores may use userQuery)."
+    },
+    "UserClaim": {
+      "Type": "String",
+      "Default": "sub",
+      "MinLength": 1,
+      "Description": "JWT claim that identifies the user (the principal)."
+    },
+    "TargetsJson": {
+      "Type": "String",
+      "Default": "{\"clinical-orders\":{\"id\":\"clinical_orders_agent_new\"},\"records\":{\"id\":\"records_agent_new\"},\"admissions\":{\"id\":\"admissions_agent_new\"},\"healthsphere-tools\":{\"id\":\"healthsphere-mcp_new\",\"endpoint\":\"http://127.0.0.1:8081/mcp\"}}",
+      "Description": "JSON object mapping each gateway target name to the Reva entity id it stands for. The default is the HealthSphere demo (ids end in _new); the Reva policy store must hold the same ids. {} derives ids from the target names."
+    },
+    "ContextMapJson": {
+      "Type": "String",
+      "Default": "{}",
+      "Description": "JSON object that maps a call's argument names to the Cedar context attributes your policies read, for example {\"countries\": \"Acme_req_countries\"}. {} for none."
+    },
+    "FailOpen": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true lets calls through when the RTG is unreachable. false (recommended) denies them. Policy denials are never let through."
+    },
+    "MonitorMode": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true logs what the RTG would deny but lets the call through. Useful for a first run; nothing is blocked while it is true."
+    },
+    "DebugLogging": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true logs the event shape and the RTG request, which contains prompts. Development only."
+    },
+    "FunctionTimeout": {
+      "Type": "Number",
+      "Default": 60,
+      "MinValue": 20,
+      "MaxValue": 900,
+      "Description": "Function timeout in seconds. Keep it well above the 15 second RTG call timeout."
+    },
+    "FunctionMemorySize": {
+      "Type": "Number",
+      "Default": 256,
+      "MinValue": 128,
+      "MaxValue": 3008,
+      "Description": "Function memory in MB."
+    },
+    "LogRetentionDays": {
+      "Type": "Number",
+      "Default": 30,
+      "AllowedValues": [
+        1,
+        3,
+        5,
+        7,
+        14,
+        30,
+        60,
+        90,
+        120,
+        150,
+        180,
+        365,
+        400,
+        545,
+        731,
+        1096,
+        1827,
+        2192,
+        2557,
+        2922,
+        3288,
+        3653
+      ],
+      "Description": "Days to keep the CloudWatch logs of the functions this stack creates."
+    },
+    "GatewayServiceRoleName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9_+=,.@-]{1,64}$",
+      "Description": "Optional. Name (not ARN) of the gateway's service role. Empty uses reva-gateway-<id>-role. With CreateGatewayServiceRole true the stack creates it; with false it must already exist and only gets the invoke permissions.",
+      "ConstraintDescription": "Empty, or a role name of up to 64 letters, numbers and + = , . @ - _"
+    },
+    "CreateGatewayServiceRole": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true (default): the stack creates the gateway's service role. false: GatewayServiceRoleName is an existing role; the stack adds an invoke policy to it and never edits its trust policy."
+    },
+    "RevaRtgToken": {
+      "Type": "String",
+      "NoEcho": true,
+      "Default": "",
+      "AllowedPattern": "^[A-Za-z0-9._~+/=-]*$",
+      "ConstraintDescription": "Letters, numbers and . _ ~ + / = - only (paste the token exactly as Reva gave it)",
+      "Description": "Your Reva RTG token. The stack stores it in the token secret, so there is no manual step. Hidden in the console. Required unless you give an existing secret. To rotate it, update the stack with the new value."
+    },
+    "CreateCognito": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true: this stack also creates the Cognito user pool, its human and per-agent app clients, and the test clinician logins -- everything the gateway's CUSTOM_JWT authorizer and your agent runtimes need, so nothing has to be created by hand. false: none of the Cognito resources below are created or looked at."
+    },
+    "CognitoUserPoolName": {
+      "Type": "String",
+      "Default": "",
+      "MinLength": 0,
+      "Description": "Optional. Name of the Cognito user pool this stack creates. Empty uses reva-users-<id>."
+    },
+    "CognitoDomainPrefix": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-z0-9][a-z0-9-]{2,61}[a-z0-9]$",
+      "Description": "Optional. Prefix of the pool's Cognito Hosted UI domain (https://<this>.auth.<region>.amazoncognito.com). Empty uses reva-<8 characters of the stack id>. Unique in the region; may not contain 'aws', 'amazon' or 'cognito'.",
+      "ConstraintDescription": "Empty, or 3 to 63 lower-case letters, numbers or -, not starting or ending with -"
+    },
+    "HumanAppCallbackUrlsCsv": {
+      "Type": "String",
+      "Default": "http://localhost:8500/healthsphere/auth/callback",
+      "Description": "Comma-separated callback (redirect) URLs of the HealthSphere app. The default is the app on its default port on your machine; add your real URL when you host it elsewhere. Must equal the app's COGNITO_REDIRECT_URI exactly."
+    },
+    "TestUserUsernamesCsv": {
+      "Type": "String",
+      "Default": "emma.davis@healthsphere.com:doctors,david.brown@healthsphere.com:doctors,sarah.johnson@healthsphere.com:doctors,lily.armstrong@healthsphere.com:nurses,james.porter@healthsphere.com:nurses,ava.mitchell@healthsphere.com:nurses,john.smith@healthsphere.com:nurses,mike.wilson@healthsphere.com:nurses,ethan.cooper@healthsphere.com:patients,mia.harrison@healthsphere.com:patients,lucas.bennett@healthsphere.com:patients,grace.whitmore@healthsphere.com:patients,oliver.carter@healthsphere.com:patients,sophia.reynolds@healthsphere.com:patients,daniel.brooks@healthsphere.com:patients",
+      "Description": "Comma-separated sign-in users to create, each username or username:group. A username with an @ also gets it as its verified email. The default is the HealthSphere roster in the groups the app reads (doctors, nurses, patients); each user gets a generated password in its own secret (see the CognitoTestUserSecretsPrefix output). Empty creates no users."
+    },
+    "CreateAgentCoreGateway": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true: this stack also creates the Bedrock AgentCore Gateway itself (MCP protocol, CUSTOM_JWT authorizer using the Cognito pool above) and attaches the interceptor Lambda to it as REQUEST+RESPONSE -- so nothing about the gateway has to be created by hand. Requires CreateCognito true (the gateway's authorizer needs the pool's discovery URL and client ids) and GatewayServiceRoleName set (see the Gateway service role group below -- either created by this stack or an existing role). false: no gateway is created or changed here; attach the interceptor yourself as the README describes."
+    },
+    "AgentCoreGatewayName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^([0-9a-zA-Z][-]?){1,48}$",
+      "ConstraintDescription": "Empty, or up to 48 letters, numbers and single hyphens",
+      "Description": "Optional. Name of the AgentCore Gateway this stack creates. Empty uses reva-gateway-<id>. Ignored when ExistingGatewayIdentifier is set."
+    },
+    "ExistingGatewayIdentifier": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Optional. If the AgentCore Gateway already exists, give its id: the stack then only updates it (authorizer, interceptor) and never creates or deletes it. Empty creates a new gateway. The update replaces the gateway's authorizer with this stack's Cognito pool."
+    },
+    "CreateModelAccess": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true: the stack accepts the Bedrock foundation-model agreement(s) in FoundationModelIdsCsv (a one-time, account-level step, never revoked on delete). false: skip it, if model access is already enabled."
+    },
+    "FoundationModelIdsCsv": {
+      "Type": "String",
+      "Default": "anthropic.claude-sonnet-4-6",
+      "Description": "Comma-separated Bedrock foundation model ids to enable: the model the HealthSphere agents use."
+    },
+    "HumanAppLogoutUrlsCsv": {
+      "Type": "String",
+      "Default": "http://localhost:8500/healthsphere/signin",
+      "Description": "Comma-separated sign-out URLs of the HealthSphere app (its HS_POST_LOGOUT). Cognito compares the whole string, so it must match exactly."
+    },
+    "CreateToolsTarget": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "true (default): the stack also creates the HealthSphere tools Lambda and registers it on the gateway as the healthsphere-tools target, so tool calls are checked by Reva as well. The function is created empty; connect-stack.sh --deploy-tools uploads the app's code to it. false: skip all of it, if you register your own tools. Only used when the stack creates the gateway."
+    }
+  },
+  "Conditions": {
+    "HasExistingArn": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ExistingTokenSecretArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "CreateTokenSecret": {
+      "Fn::And": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ExistingTokenSecretArn"
+            },
+            ""
+          ]
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ExistingTokenSecretName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "UseCustomerKmsKey": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "TokenSecretKmsKeyArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasGatewayServiceRole": {
+      "Fn::Or": [
+        {
+          "Condition": "CreateGatewayRole"
+        },
+        {
+          "Condition": "NamedGatewayRole"
+        }
+      ]
+    },
+    "CreateGatewayRole": {
+      "Fn::Equals": [
+        {
+          "Ref": "CreateGatewayServiceRole"
+        },
+        "true"
+      ]
+    },
+    "NamedFunction": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "FunctionName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedExecutionRole": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ExecutionRoleName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedPolicyPrefix": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "PolicyNamePrefix"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasBoundary": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedTokenSecret": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "TokenSecretName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedGatewayRole": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "GatewayServiceRoleName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedUserPool": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CognitoUserPoolName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedCognitoDomain": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CognitoDomainPrefix"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "NamedAgentCoreGateway": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "AgentCoreGatewayName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "CreateCognito": {
+      "Fn::Equals": [
+        {
+          "Ref": "CreateCognito"
+        },
+        "true"
+      ]
+    },
+    "CreateAgentCoreGateway": {
+      "Fn::Equals": [
+        {
+          "Ref": "CreateAgentCoreGateway"
+        },
+        "true"
+      ]
+    },
+    "CreateModelAccess": {
+      "Fn::Equals": [
+        {
+          "Ref": "CreateModelAccess"
+        },
+        "true"
+      ]
+    },
+    "CreateTools": {
+      "Fn::And": [
+        {
+          "Condition": "CreateAgentCoreGateway"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CreateToolsTarget"
+            },
+            "true"
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "TokenSecret": {
+      "Type": "AWS::SecretsManager::Secret",
+      "Condition": "CreateTokenSecret",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Name": {
+          "Fn::If": [
+            "NamedTokenSecret",
+            {
+              "Ref": "TokenSecretName"
+            },
+            {
+              "Fn::Sub": [
+                "reva/reva-interceptor-${S}/rtg-token",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Description": "Reva RTG token for the AgentCore Gateway interceptor, written from the RevaRtgToken stack parameter.",
+        "KmsKeyId": {
+          "Fn::If": [
+            "UseCustomerKmsKey",
+            {
+              "Ref": "TokenSecretKmsKeyArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-interceptor-rtg-token"
+          }
+        ],
+        "SecretString": {
+          "Fn::Sub": "{\"${TokenSecretKey}\":\"${RevaRtgToken}\"}"
+        }
+      }
+    },
+    "InterceptorLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "RetentionInDays": {
+          "Ref": "LogRetentionDays"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-interceptor"
+          }
+        ]
+      }
+    },
+    "InterceptorExecutionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": {
+          "Fn::If": [
+            "NamedExecutionRole",
+            {
+              "Ref": "ExecutionRoleName"
+            },
+            {
+              "Fn::Sub": [
+                "reva-interceptor-${S}-exec",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Description": "Execution role of the Reva AgentCore Gateway interceptor: its own logs and the RTG token secret.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-interceptor-execution-role"
+          }
+        ]
+      }
+    },
+    "InterceptorAccessPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}ACCESS",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Interceptor function: write its own logs, read the RTG token secret, and decrypt it with the customer KMS key through Secrets Manager only.",
+        "Roles": [
+          {
+            "Ref": "InterceptorExecutionRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "WriteOwnLogs",
+              "Effect": "Allow",
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "InterceptorLogGroup",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Sid": "ReadOnlyRtgTokenSecret",
+              "Effect": "Allow",
+              "Action": "secretsmanager:GetSecretValue",
+              "Resource": {
+                "Fn::If": [
+                  "CreateTokenSecret",
+                  {
+                    "Ref": "TokenSecret"
+                  },
+                  {
+                    "Fn::If": [
+                      "HasExistingArn",
+                      {
+                        "Ref": "ExistingTokenSecretArn"
+                      },
+                      {
+                        "Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ExistingTokenSecretName}-??????"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "Fn::If": [
+                "UseCustomerKmsKey",
+                {
+                  "Sid": "DecryptOnlyTokenSecretViaSecretsManager",
+                  "Effect": "Allow",
+                  "Action": "kms:Decrypt",
+                  "Resource": {
+                    "Ref": "TokenSecretKmsKeyArn"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "kms:ViaService": {
+                        "Fn::Sub": "secretsmanager.${AWS::Region}.${AWS::URLSuffix}"
+                      }
+                    },
+                    "StringLike": {
+                      "kms:EncryptionContext:SecretARN": {
+                        "Fn::If": [
+                          "CreateTokenSecret",
+                          {
+                            "Ref": "TokenSecret"
+                          },
+                          {
+                            "Fn::If": [
+                              "HasExistingArn",
+                              {
+                                "Ref": "ExistingTokenSecretArn"
+                              },
+                              {
+                                "Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ExistingTokenSecretName}-??????"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "InterceptorFunction": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": [
+        "InterceptorAccessPolicy"
+      ],
+      "Properties": {
+        "FunctionName": {
+          "Fn::If": [
+            "NamedFunction",
+            {
+              "Ref": "FunctionName"
+            },
+            {
+              "Fn::Sub": [
+                "reva-interceptor-${S}",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Description": "Asks the Reva RTG whether each AgentCore Gateway request is allowed before it is forwarded. Hop history is owned by the RTG.",
+        "Runtime": "python3.12",
+        "Handler": "handler.lambda_handler",
+        "Code": {
+          "ZipFile": "def lambda_handler(event, context):\n    raise RuntimeError('Interceptor code not uploaded yet: run connect-stack.sh with --deploy-interceptor (see the NextStep stack output)')\n"
+        },
+        "Role": {
+          "Fn::GetAtt": [
+            "InterceptorExecutionRole",
+            "Arn"
+          ]
+        },
+        "Timeout": {
+          "Ref": "FunctionTimeout"
+        },
+        "MemorySize": {
+          "Ref": "FunctionMemorySize"
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "InterceptorLogGroup"
+          }
+        },
+        "Environment": {
+          "Variables": {
+            "REVA_BASE_URL": {
+              "Ref": "RtgBaseUrl"
+            },
+            "REVA_AUTH_MODE": {
+              "Ref": "RtgAuthMode"
+            },
+            "REVA_PROMPT_KEY": {
+              "Ref": "PromptKey"
+            },
+            "REVA_TOKEN_SECRET": {
+              "Fn::If": [
+                "CreateTokenSecret",
+                {
+                  "Ref": "TokenSecret"
+                },
+                {
+                  "Fn::If": [
+                    "HasExistingArn",
+                    {
+                      "Ref": "ExistingTokenSecretArn"
+                    },
+                    {
+                      "Ref": "ExistingTokenSecretName"
+                    }
+                  ]
+                }
+              ]
+            },
+            "REVA_TOKEN_SECRET_KEY": {
+              "Ref": "TokenSecretKey"
+            },
+            "REVA_USER_CLAIM": {
+              "Ref": "UserClaim"
+            },
+            "REVA_TARGETS": {
+              "Ref": "TargetsJson"
+            },
+            "REVA_CONTEXT_MAP": {
+              "Ref": "ContextMapJson"
+            },
+            "REVA_FAIL_OPEN": {
+              "Ref": "FailOpen"
+            },
+            "REVA_MONITOR_MODE": {
+              "Ref": "MonitorMode"
+            },
+            "REVA_DEBUG": {
+              "Ref": "DebugLogging"
+            }
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-interceptor"
+          }
+        ]
+      }
+    },
+    "GatewayServiceRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "CreateGatewayRole",
+      "Properties": {
+        "RoleName": {
+          "Fn::If": [
+            "NamedGatewayRole",
+            {
+              "Ref": "GatewayServiceRoleName"
+            },
+            {
+              "Fn::Sub": [
+                "reva-gateway-${S}-role",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "Description": "Service role of the AgentCore Gateway, created by this stack. It holds only the permission to invoke the Reva interceptor: add the permissions your gateway's targets need.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "GatewayAssumeRolePolicy",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "gateway-service-role"
+          }
+        ]
+      }
+    },
+    "GatewayInvokePolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "HasGatewayServiceRole",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}INVOKE",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Lets the AgentCore Gateway service role invoke the Reva interceptor function and the agent runtimes registered on the gateway (same account and region).",
+        "Roles": [
+          {
+            "Fn::If": [
+              "CreateGatewayRole",
+              {
+                "Ref": "GatewayServiceRole"
+              },
+              {
+                "Ref": "GatewayServiceRoleName"
+              }
+            ]
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "InvokeInterceptor",
+              "Effect": "Allow",
+              "Action": "lambda:InvokeFunction",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "InterceptorFunction",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Sid": "InvokeRegisteredAgentRuntimes",
+              "Effect": "Allow",
+              "Action": "bedrock-agentcore:InvokeAgentRuntime",
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/*"
+              }
+            },
+            {
+              "Fn::If": [
+                "CreateTools",
+                {
+                  "Sid": "InvokeToolsFunction",
+                  "Effect": "Allow",
+                  "Action": "lambda:InvokeFunction",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "ToolsFunction",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "CognitoUserPool": {
+      "Type": "AWS::Cognito::UserPool",
+      "Condition": "CreateCognito",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "UserPoolName": {
+          "Fn::If": [
+            "NamedUserPool",
+            {
+              "Ref": "CognitoUserPoolName"
+            },
+            {
+              "Fn::Sub": [
+                "reva-users-${S}",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "AdminCreateUserConfig": {
+          "AllowAdminCreateUserOnly": true
+        },
+        "Policies": {
+          "PasswordPolicy": {
+            "MinimumLength": 12,
+            "RequireUppercase": true,
+            "RequireLowercase": true,
+            "RequireNumbers": true,
+            "RequireSymbols": true,
+            "TemporaryPasswordValidityDays": 7
+          }
+        },
+        "AccountRecoverySetting": {
+          "RecoveryMechanisms": [
+            {
+              "Name": "admin_only",
+              "Priority": 1
+            }
+          ]
+        },
+        "UserPoolTags": {
+          "Application": "reva-agentcore",
+          "Name": "reva-agentcore-users"
+        }
+      }
+    },
+    "CognitoResourceServer": {
+      "Type": "AWS::Cognito::UserPoolResourceServer",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "Identifier": "healthsphere-agents",
+        "Name": "HealthSphere agents",
+        "Scopes": [
+          {
+            "ScopeName": "invoke",
+            "ScopeDescription": "A HealthSphere agent authenticating as itself (Reva token enrichment)"
+          }
+        ]
+      }
+    },
+    "CognitoUserPoolDomain": {
+      "Type": "AWS::Cognito::UserPoolDomain",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "Domain": {
+          "Fn::If": [
+            "NamedCognitoDomain",
+            {
+              "Ref": "CognitoDomainPrefix"
+            },
+            {
+              "Fn::Sub": [
+                "reva-${S}",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        }
+      }
+    },
+    "CognitoAppClientHuman": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "ClientName": {
+          "Fn::Sub": [
+            "${FnName}-human-ui",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "GenerateSecret": false,
+        "AllowedOAuthFlows": [
+          "code"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "openid",
+          "email",
+          "phone"
+        ],
+        "CallbackURLs": {
+          "Fn::Split": [
+            ",",
+            {
+              "Ref": "HumanAppCallbackUrlsCsv"
+            }
+          ]
+        },
+        "PreventUserExistenceErrors": "ENABLED",
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "AccessTokenValidity": 60,
+        "IdTokenValidity": 60,
+        "RefreshTokenValidity": 1,
+        "TokenValidityUnits": {
+          "AccessToken": "minutes",
+          "IdToken": "minutes",
+          "RefreshToken": "days"
+        },
+        "LogoutURLs": {
+          "Fn::Split": [
+            ",",
+            {
+              "Ref": "HumanAppLogoutUrlsCsv"
+            }
+          ]
+        },
+        "ExplicitAuthFlows": [
+          "ALLOW_REFRESH_TOKEN_AUTH",
+          "ALLOW_USER_SRP_AUTH"
+        ]
+      }
+    },
+    "CognitoAppClientSupervisor": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Condition": "CreateCognito",
+      "DependsOn": [
+        "CognitoResourceServer"
+      ],
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "ClientName": {
+          "Fn::Sub": [
+            "${FnName}-supervisor-m2m",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "GenerateSecret": true,
+        "AllowedOAuthFlows": [
+          "client_credentials"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "healthsphere-agents/invoke"
+        ],
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "AccessTokenValidity": 60,
+        "TokenValidityUnits": {
+          "AccessToken": "minutes"
+        }
+      }
+    },
+    "CognitoAppClientRecords": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Condition": "CreateCognito",
+      "DependsOn": [
+        "CognitoResourceServer"
+      ],
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "ClientName": {
+          "Fn::Sub": [
+            "${FnName}-records-m2m",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "GenerateSecret": true,
+        "AllowedOAuthFlows": [
+          "client_credentials"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "healthsphere-agents/invoke"
+        ],
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "AccessTokenValidity": 60,
+        "TokenValidityUnits": {
+          "AccessToken": "minutes"
+        }
+      }
+    },
+    "CognitoAppClientAdmissions": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Condition": "CreateCognito",
+      "DependsOn": [
+        "CognitoResourceServer"
+      ],
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "ClientName": {
+          "Fn::Sub": [
+            "${FnName}-admissions-m2m",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "GenerateSecret": true,
+        "AllowedOAuthFlows": [
+          "client_credentials"
+        ],
+        "AllowedOAuthFlowsUserPoolClient": true,
+        "AllowedOAuthScopes": [
+          "healthsphere-agents/invoke"
+        ],
+        "SupportedIdentityProviders": [
+          "COGNITO"
+        ],
+        "AccessTokenValidity": 60,
+        "TokenValidityUnits": {
+          "AccessToken": "minutes"
+        }
+      }
+    },
+    "CognitoBootstrapLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "RetentionInDays": {
+          "Ref": "LogRetentionDays"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-cognito-bootstrap"
+          }
+        ]
+      }
+    },
+    "CognitoBootstrapRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "RoleName": {
+          "Fn::Sub": [
+            "${ExecRole}_COGNITO",
+            {
+              "ExecRole": {
+                "Fn::If": [
+                  "NamedExecutionRole",
+                  {
+                    "Ref": "ExecutionRoleName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-exec",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Used once per deployment by the Cognito-bootstrap function: creates the test clinician logins and their password secrets.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-cognito-bootstrap-role"
+          }
+        ]
+      }
+    },
+    "CognitoBootstrapPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}COGNITO",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Cognito-bootstrap function: create/delete the test users in this stack's pool only, create/update/delete their password secrets under this stack's own secret prefix only, and write its own logs.",
+        "Roles": [
+          {
+            "Ref": "CognitoBootstrapRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "ManageTestUsersInThisPoolOnly",
+              "Effect": "Allow",
+              "Action": [
+                "cognito-idp:AdminCreateUser",
+                "cognito-idp:AdminSetUserPassword",
+                "cognito-idp:AdminGetUser",
+                "cognito-idp:AdminDeleteUser",
+                "cognito-idp:AdminAddUserToGroup"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "CognitoUserPool",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Sid": "OwnSecretPrefixOnly",
+              "Effect": "Allow",
+              "Action": [
+                "secretsmanager:CreateSecret",
+                "secretsmanager:PutSecretValue",
+                "secretsmanager:DeleteSecret",
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:TagResource"
+              ],
+              "Resource": {
+                "Fn::Sub": [
+                  "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:reva/${FnName}/cognito-user/*",
+                  {
+                    "FnName": {
+                      "Fn::If": [
+                        "NamedFunction",
+                        {
+                          "Ref": "FunctionName"
+                        },
+                        {
+                          "Fn::Sub": [
+                            "reva-interceptor-${S}",
+                            {
+                              "S": {
+                                "Fn::Select": [
+                                  0,
+                                  {
+                                    "Fn::Split": [
+                                      "-",
+                                      {
+                                        "Fn::Select": [
+                                          2,
+                                          {
+                                            "Fn::Split": [
+                                              "/",
+                                              {
+                                                "Ref": "AWS::StackId"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Sid": "WriteOwnLogs",
+              "Effect": "Allow",
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "CognitoBootstrapLogGroup",
+                  "Arn"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "CognitoBootstrapFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": [
+            "${FnName}-COGNITO",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Creates the sign-in users (username[:group]) with generated passwords stored in Secrets Manager.",
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "Timeout": 120,
+        "MemorySize": 256,
+        "Role": {
+          "Fn::GetAtt": [
+            "CognitoBootstrapRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "CognitoBootstrapLogGroup"
+          }
+        },
+        "Code": {
+          "ZipFile": "import json, secrets, string, urllib.request\n\n\ndef _cfn_send(event, context, status, data=None, physical_resource_id=None, reason=None):\n    body = json.dumps({\n        \"Status\": status,\n        \"Reason\": reason or (\"See CloudWatch Log Stream: \" + context.log_stream_name),\n        \"PhysicalResourceId\": physical_resource_id or context.log_stream_name,\n        \"StackId\": event[\"StackId\"],\n        \"RequestId\": event[\"RequestId\"],\n        \"LogicalResourceId\": event[\"LogicalResourceId\"],\n        \"NoEcho\": False,\n        \"Data\": data or {},\n    }).encode(\"utf-8\")\n    req = urllib.request.Request(event[\"ResponseURL\"], data=body, method=\"PUT\",\n                                  headers={\"Content-Type\": \"\", \"Content-Length\": str(len(body))})\n    urllib.request.urlopen(req, timeout=30)\n\n\ndef _password():\n    alphabet = string.ascii_letters + string.digits\n    symbols = \"!@#$%^&*()-_=+\"\n    pw = [secrets.choice(string.ascii_uppercase), secrets.choice(string.ascii_lowercase),\n          secrets.choice(string.digits), secrets.choice(symbols)]\n    pw += [secrets.choice(alphabet + symbols) for _ in range(16)]\n    secrets.SystemRandom().shuffle(pw)\n    return \"\".join(pw)\n\n\ndef _users(p):\n    out = []\n    for raw in p.get(\"Usernames\", \"\").split(\",\"):\n        name, _, group = raw.strip().partition(\":\")\n        if name.strip():\n            out.append((name.strip(), group.strip()))\n    return out\n\n\ndef handler(event, context):\n    import boto3\n    p = event[\"ResourceProperties\"]\n    rid = \"cognito-bootstrap\"\n    idp = boto3.client(\"cognito-idp\")\n    sm = boto3.client(\"secretsmanager\")\n    pool = p[\"UserPoolId\"]\n    prefix = p[\"SecretPrefix\"]\n    created = []\n    try:\n        if event[\"RequestType\"] == \"Delete\":\n            for u, _ in _users(p):\n                try:\n                    idp.admin_delete_user(UserPoolId=pool, Username=u)\n                except idp.exceptions.UserNotFoundException:\n                    pass\n                try:\n                    sm.delete_secret(SecretId=f\"{prefix}/{u}\", ForceDeleteWithoutRecovery=True)\n                except sm.exceptions.ResourceNotFoundException:\n                    pass\n            return _cfn_send(event, context, \"SUCCESS\", {}, rid)\n\n        for u, group in _users(p):\n            try:\n                idp.admin_get_user(UserPoolId=pool, Username=u)\n            except idp.exceptions.UserNotFoundException:\n                pw = _password()\n                attrs = [{\"Name\": \"email\", \"Value\": u}, {\"Name\": \"email_verified\", \"Value\": \"true\"}] if \"@\" in u else []\n                idp.admin_create_user(UserPoolId=pool, Username=u, MessageAction=\"SUPPRESS\",\n                                       TemporaryPassword=pw, UserAttributes=attrs)\n                idp.admin_set_user_password(UserPoolId=pool, Username=u, Password=pw, Permanent=True)\n                sm.create_secret(Name=f\"{prefix}/{u}\",\n                                  SecretString=json.dumps({\"username\": u, \"password\": pw}),\n                                  Tags=[{\"Key\": \"Application\", \"Value\": \"reva-agentcore\"}])\n            if group:\n                idp.admin_add_user_to_group(UserPoolId=pool, Username=u, GroupName=group)\n            created.append(u)\n        _cfn_send(event, context, \"SUCCESS\", {\"Usernames\": \",\".join(created)}, rid)\n    except Exception as e:\n        _cfn_send(event, context, \"FAILED\", {\"Reason\": str(e)[:200]}, rid, reason=str(e)[:200])\n"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-cognito-bootstrap"
+          }
+        ]
+      }
+    },
+    "CognitoBootstrapUsers": {
+      "Type": "Custom::RevaCognitoUsers",
+      "Condition": "CreateCognito",
+      "DependsOn": [
+        "CognitoBootstrapPolicy",
+        "CognitoGroupDoctors",
+        "CognitoGroupNurses",
+        "CognitoGroupPatients"
+      ],
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "CognitoBootstrapFunction",
+            "Arn"
+          ]
+        },
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "Usernames": {
+          "Ref": "TestUserUsernamesCsv"
+        },
+        "SecretPrefix": {
+          "Fn::Sub": [
+            "reva/${FnName}/cognito-user",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AgentCoreGatewayLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "CreateAgentCoreGateway",
+      "Properties": {
+        "RetentionInDays": {
+          "Ref": "LogRetentionDays"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-agentcore-gateway-bootstrap"
+          }
+        ]
+      }
+    },
+    "AgentCoreGatewayRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "CreateAgentCoreGateway",
+      "Properties": {
+        "RoleName": {
+          "Fn::Sub": [
+            "${ExecRole}_GATEWAY",
+            {
+              "ExecRole": {
+                "Fn::If": [
+                  "NamedExecutionRole",
+                  {
+                    "Ref": "ExecutionRoleName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-exec",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Used once per deployment by the gateway-bootstrap function: creates/updates/deletes this stack's own AgentCore Gateway.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-agent-core-gateway-role"
+          }
+        ]
+      }
+    },
+    "AgentCoreGatewayPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "CreateAgentCoreGateway",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}GATEWAY",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Gateway-bootstrap function: manage only the AgentCore Gateway this stack owns, pass only its own gateway service role to that gateway, and write its own logs.",
+        "Roles": [
+          {
+            "Ref": "AgentCoreGatewayRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "CreateGatewayNeedsWildcard",
+              "Effect": "Allow",
+              "Action": "bedrock-agentcore:CreateGateway",
+              "Resource": "*"
+            },
+            {
+              "Sid": "ManageOwnGatewayOnly",
+              "Effect": "Allow",
+              "Action": [
+                "bedrock-agentcore:GetGateway",
+                "bedrock-agentcore:UpdateGateway",
+                "bedrock-agentcore:DeleteGateway",
+                "bedrock-agentcore:ListGatewayTargets",
+                "bedrock-agentcore:GetGatewayTarget",
+                "bedrock-agentcore:DeleteGatewayTarget"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*"
+              }
+            },
+            {
+              "Sid": "GatewayWorkloadIdentity",
+              "Effect": "Allow",
+              "Action": [
+                "bedrock-agentcore:CreateWorkloadIdentity",
+                "bedrock-agentcore:GetWorkloadIdentity",
+                "bedrock-agentcore:UpdateWorkloadIdentity",
+                "bedrock-agentcore:DeleteWorkloadIdentity"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default*"
+              }
+            },
+            {
+              "Sid": "PassGatewayServiceRoleToGatewayOnly",
+              "Effect": "Allow",
+              "Action": "iam:PassRole",
+              "Resource": {
+                "Fn::Sub": [
+                  "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${GwRole}",
+                  {
+                    "GwRole": {
+                      "Fn::If": [
+                        "NamedGatewayRole",
+                        {
+                          "Ref": "GatewayServiceRoleName"
+                        },
+                        {
+                          "Fn::Sub": [
+                            "reva-gateway-${S}-role",
+                            {
+                              "S": {
+                                "Fn::Select": [
+                                  0,
+                                  {
+                                    "Fn::Split": [
+                                      "-",
+                                      {
+                                        "Fn::Select": [
+                                          2,
+                                          {
+                                            "Fn::Split": [
+                                              "/",
+                                              {
+                                                "Ref": "AWS::StackId"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "bedrock-agentcore.amazonaws.com"
+                }
+              }
+            },
+            {
+              "Sid": "WriteOwnLogs",
+              "Effect": "Allow",
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "AgentCoreGatewayLogGroup",
+                  "Arn"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AgentCoreGatewayFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "CreateAgentCoreGateway",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": [
+            "${FnName}-GATEWAY",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Creates this stack's own AgentCore Gateway (or, with ExistingGatewayIdentifier, only updates an existing one), attaches the interceptor as REQUEST+RESPONSE, waits for READY. On delete it removes any targets added outside the stack first.",
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "Timeout": 300,
+        "MemorySize": 256,
+        "Role": {
+          "Fn::GetAtt": [
+            "AgentCoreGatewayRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "AgentCoreGatewayLogGroup"
+          }
+        },
+        "Code": {
+          "ZipFile": "import json, time, urllib.request\n\n\ndef _cfn_send(event, context, status, data=None, physical_resource_id=None, reason=None):\n    body = json.dumps({\n        \"Status\": status,\n        \"Reason\": reason or (\"See CloudWatch Log Stream: \" + context.log_stream_name),\n        \"PhysicalResourceId\": physical_resource_id or context.log_stream_name,\n        \"StackId\": event[\"StackId\"],\n        \"RequestId\": event[\"RequestId\"],\n        \"LogicalResourceId\": event[\"LogicalResourceId\"],\n        \"NoEcho\": False,\n        \"Data\": data or {},\n    }).encode(\"utf-8\")\n    req = urllib.request.Request(event[\"ResponseURL\"], data=body, method=\"PUT\",\n                                  headers={\"Content-Type\": \"\", \"Content-Length\": str(len(body))})\n    urllib.request.urlopen(req, timeout=30)\n\n\nEXISTING_PREFIX = \"existing:\"\n\n\ndef _gateway_kwargs(p):\n    # protocolType is deliberately NOT set: a gateway typed MCP cannot carry an\n    # AgentCore Runtime (HTTP / A2A) target, and an untyped one carries both.\n    return dict(\n        name=p[\"Name\"],\n        roleArn=p[\"RoleArn\"],\n        authorizerType=\"CUSTOM_JWT\",\n        authorizerConfiguration={\"customJWTAuthorizer\": {\n            \"discoveryUrl\": p[\"DiscoveryUrl\"],\n            \"allowedClients\": json.loads(p[\"AllowedClientsJson\"]),\n        }},\n        interceptorConfigurations=[{\n            \"interceptor\": {\"lambda\": {\"arn\": p[\"InterceptorArn\"]}},\n            \"interceptionPoints\": [\"REQUEST\", \"RESPONSE\"],\n            \"inputConfiguration\": {\"passRequestHeaders\": True},\n        }],\n    )\n\n\ndef _wait_ready(client, gw_id, deadline):\n    status = \"UNKNOWN\"\n    while time.time() < deadline:\n        resp = client.get_gateway(gatewayIdentifier=gw_id)\n        status = resp[\"status\"]\n        if status == \"READY\":\n            return resp\n        if status in (\"FAILED\", \"UPDATE_UNSUCCESSFUL\"):\n            raise RuntimeError(f\"Gateway {gw_id} ended in {status}: {resp.get('statusReasons')}\")\n        time.sleep(10)\n    raise RuntimeError(f\"Gateway {gw_id} still {status} after waiting; check it directly\")\n\n\ndef _targets(client, gw_id):\n    out, token = [], None\n    while True:\n        kw = {\"gatewayIdentifier\": gw_id, \"maxResults\": 50}\n        if token:\n            kw[\"nextToken\"] = token\n        r = client.list_gateway_targets(**kw)\n        out += r.get(\"items\") or []\n        token = r.get(\"nextToken\")\n        if not token:\n            return out\n\n\ndef _delete_gateway(client, gw_id, deadline):\n    # A gateway that still has targets cannot be deleted, and the setup script\n    # registers the agent runtimes as targets outside this stack: remove them first.\n    try:\n        while time.time() < deadline:\n            left = _targets(client, gw_id)\n            if not left:\n                break\n            for t in left:\n                if t.get(\"status\") != \"DELETING\":\n                    try:\n                        client.delete_gateway_target(gatewayIdentifier=gw_id, targetId=t[\"targetId\"])\n                    except client.exceptions.ResourceNotFoundException:\n                        pass\n            time.sleep(5)\n        client.delete_gateway(gatewayIdentifier=gw_id)\n    except client.exceptions.ResourceNotFoundException:\n        pass\n\n\ndef _client(boto3):\n    client = boto3.client(\"bedrock-agentcore-control\")\n    # The SDK bundled with the Lambda runtime can lag the service: older ones list protocolType\n    # as required on CreateGateway and UpdateGateway. This stack must not send it, because a gateway\n    # typed MCP cannot carry an AgentCore Runtime target and an untyped one can. Drop that client-side\n    # check only; the request itself is unchanged. A newer SDK that already treats it as optional makes\n    # this a no-op, and if the SDK's internals ever differ the original error simply comes back.\n    try:\n        for op in (\"CreateGateway\", \"UpdateGateway\"):\n            required = client.meta.service_model.operation_model(op).input_shape.required_members\n            if \"protocolType\" in required:\n                required.remove(\"protocolType\")\n    except Exception:\n        pass\n    return client\n\n\ndef handler(event, context):\n    import boto3\n    p = event[\"ResourceProperties\"]\n    rt = event[\"RequestType\"]\n    client = _client(boto3)\n    # Leave enough of the function's own timeout to still call back.\n    deadline = time.time() + max(context.get_remaining_time_in_millis() / 1000.0 - 30, 10)\n    existing_id = (p.get(\"ExistingGatewayId\") or \"\").strip()\n\n    try:\n        if rt == \"Delete\":\n            rid = event.get(\"PhysicalResourceId\", \"\")\n            # Attached to a gateway we did not create -- never delete it.\n            if rid and not rid.startswith(EXISTING_PREFIX) and not rid.startswith(\"gateway-create-failed\"):\n                _delete_gateway(client, rid, deadline)\n            return _cfn_send(event, context, \"SUCCESS\", {}, rid)\n\n        kwargs = _gateway_kwargs(p)\n        if existing_id:\n            # Attach mode: only ever update the gateway, never create or delete it;\n            # the physical id is tagged so Delete knows that.\n            client.update_gateway(gatewayIdentifier=existing_id, **kwargs)\n            gw_id = existing_id\n            physical_id = EXISTING_PREFIX + existing_id\n        elif rt == \"Create\":\n            created = client.create_gateway(**kwargs)\n            gw_id = created[\"gatewayId\"]\n            physical_id = gw_id\n        else:  # Update of a gateway this stack created\n            rid = event[\"PhysicalResourceId\"]\n            gw_id = rid[len(EXISTING_PREFIX):] if rid.startswith(EXISTING_PREFIX) else rid\n            client.update_gateway(gatewayIdentifier=gw_id, **kwargs)\n            physical_id = gw_id\n\n        final = _wait_ready(client, gw_id, deadline)\n        _cfn_send(event, context, \"SUCCESS\", {\n            \"GatewayArn\": final[\"gatewayArn\"],\n            \"GatewayId\": final[\"gatewayId\"],\n            \"GatewayUrl\": final[\"gatewayUrl\"],\n        }, physical_id)\n    except Exception as e:\n        rid = event.get(\"PhysicalResourceId\") or \"gateway-create-failed\"\n        _cfn_send(event, context, \"FAILED\", {\"Reason\": str(e)[:200]}, rid, reason=str(e)[:200])\n"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-agentcore-gateway-bootstrap"
+          }
+        ]
+      }
+    },
+    "AgentCoreGateway": {
+      "Type": "Custom::RevaAgentCoreGateway",
+      "Condition": "CreateAgentCoreGateway",
+      "DependsOn": [
+        "AgentCoreGatewayPolicy",
+        "GatewayInvokePolicy",
+        "InterceptorGatewayPermission"
+      ],
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AgentCoreGatewayFunction",
+            "Arn"
+          ]
+        },
+        "Name": {
+          "Fn::If": [
+            "NamedAgentCoreGateway",
+            {
+              "Ref": "AgentCoreGatewayName"
+            },
+            {
+              "Fn::Sub": [
+                "reva-gateway-${S}",
+                {
+                  "S": {
+                    "Fn::Select": [
+                      0,
+                      {
+                        "Fn::Split": [
+                          "-",
+                          {
+                            "Fn::Select": [
+                              2,
+                              {
+                                "Fn::Split": [
+                                  "/",
+                                  {
+                                    "Ref": "AWS::StackId"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "RoleArn": {
+          "Fn::If": [
+            "CreateGatewayRole",
+            {
+              "Fn::GetAtt": [
+                "GatewayServiceRole",
+                "Arn"
+              ]
+            },
+            {
+              "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${GatewayServiceRoleName}"
+            }
+          ]
+        },
+        "DiscoveryUrl": {
+          "Fn::Sub": "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}/.well-known/openid-configuration"
+        },
+        "AllowedClientsJson": {
+          "Fn::Sub": "[\"${CognitoAppClientHuman}\",\"${CognitoAppClientSupervisor}\",\"${CognitoAppClientRecords}\",\"${CognitoAppClientAdmissions}\"]"
+        },
+        "InterceptorArn": {
+          "Fn::GetAtt": [
+            "InterceptorFunction",
+            "Arn"
+          ]
+        },
+        "ExistingGatewayId": {
+          "Ref": "ExistingGatewayIdentifier"
+        }
+      }
+    },
+    "ModelAccessLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "CreateModelAccess",
+      "Properties": {
+        "RetentionInDays": {
+          "Ref": "LogRetentionDays"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-model-access"
+          }
+        ]
+      }
+    },
+    "ModelAccessRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "CreateModelAccess",
+      "Properties": {
+        "RoleName": {
+          "Fn::Sub": [
+            "${ExecRole}_MODELACCESS",
+            {
+              "ExecRole": {
+                "Fn::If": [
+                  "NamedExecutionRole",
+                  {
+                    "Ref": "ExecutionRoleName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-exec",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Used once per deployment by the model-access function: accepts the Bedrock foundation-model agreement(s) this stack asks for.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-model-access-role"
+          }
+        ]
+      }
+    },
+    "ModelAccessPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "CreateModelAccess",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}MODELACCESS",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Model-access function: check and accept Bedrock foundation-model agreements, and write its own logs.",
+        "Roles": [
+          {
+            "Ref": "ModelAccessRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "CheckAndAcceptModelAgreements",
+              "Effect": "Allow",
+              "Action": [
+                "bedrock:GetFoundationModelAvailability",
+                "bedrock:ListFoundationModelAgreementOffers",
+                "bedrock:CreateFoundationModelAgreement"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Sid": "WriteOwnLogs",
+              "Effect": "Allow",
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ModelAccessLogGroup",
+                  "Arn"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ModelAccessFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "CreateModelAccess",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": [
+            "${FnName}-MODELACCESS",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Accepts the Bedrock foundation-model agreement(s) this stack asks for, if not already accepted. Never revokes access on delete.",
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "Timeout": 60,
+        "MemorySize": 256,
+        "Role": {
+          "Fn::GetAtt": [
+            "ModelAccessRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "ModelAccessLogGroup"
+          }
+        },
+        "Code": {
+          "ZipFile": "import json, urllib.request\n\n\ndef _cfn_send(event, context, status, data=None, physical_resource_id=None, reason=None):\n    body = json.dumps({\n        \"Status\": status,\n        \"Reason\": reason or (\"See CloudWatch Log Stream: \" + context.log_stream_name),\n        \"PhysicalResourceId\": physical_resource_id or context.log_stream_name,\n        \"StackId\": event[\"StackId\"],\n        \"RequestId\": event[\"RequestId\"],\n        \"LogicalResourceId\": event[\"LogicalResourceId\"],\n        \"NoEcho\": False,\n        \"Data\": data or {},\n    }).encode(\"utf-8\")\n    req = urllib.request.Request(event[\"ResponseURL\"], data=body, method=\"PUT\",\n                                  headers={\"Content-Type\": \"\", \"Content-Length\": str(len(body))})\n    urllib.request.urlopen(req, timeout=30)\n\n\ndef handler(event, context):\n    import boto3\n    p = event[\"ResourceProperties\"]\n    rt = event[\"RequestType\"]\n    rid = \"model-access\"\n\n    try:\n        if rt == \"Delete\":\n            # Accepting a model agreement is an account-level, permanent action\n            # the account owner took by running this stack -- never revoked on\n            # stack delete, since other things in the account may depend on it.\n            return _cfn_send(event, context, \"SUCCESS\", {}, rid)\n\n        client = boto3.client(\"bedrock\")\n        model_ids = [m.strip() for m in p.get(\"ModelIds\", \"\").split(\",\") if m.strip()]\n        granted = []\n        for model_id in model_ids:\n            avail = client.get_foundation_model_availability(modelId=model_id)\n            if avail.get(\"authorizationStatus\") == \"AUTHORIZED\":\n                granted.append(model_id)\n                continue\n            offers = (client.list_foundation_model_agreement_offers(modelId=model_id)\n                      .get(\"offers\") or [])\n            if not offers:\n                raise RuntimeError(f\"No agreement offer found for model {model_id}\")\n            client.create_foundation_model_agreement(\n                offerToken=offers[0][\"offerToken\"], modelId=model_id)\n            granted.append(model_id)\n\n        _cfn_send(event, context, \"SUCCESS\", {\"ModelIds\": \",\".join(granted)}, rid)\n    except Exception as e:\n        _cfn_send(event, context, \"FAILED\", {\"Reason\": str(e)[:200]}, rid, reason=str(e)[:200])\n"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-model-access"
+          }
+        ]
+      }
+    },
+    "ModelAccessGrant": {
+      "Type": "Custom::RevaModelAccess",
+      "Condition": "CreateModelAccess",
+      "DependsOn": [
+        "ModelAccessPolicy"
+      ],
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "ModelAccessFunction",
+            "Arn"
+          ]
+        },
+        "ModelIds": {
+          "Ref": "FoundationModelIdsCsv"
+        }
+      }
+    },
+    "CognitoGroupDoctors": {
+      "Type": "AWS::Cognito::UserPoolGroup",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "GroupName": "doctors",
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "Description": "HealthSphere persona group read by the app from cognito:groups"
+      }
+    },
+    "CognitoGroupNurses": {
+      "Type": "AWS::Cognito::UserPoolGroup",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "GroupName": "nurses",
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "Description": "HealthSphere persona group read by the app from cognito:groups"
+      }
+    },
+    "CognitoGroupPatients": {
+      "Type": "AWS::Cognito::UserPoolGroup",
+      "Condition": "CreateCognito",
+      "Properties": {
+        "GroupName": "patients",
+        "UserPoolId": {
+          "Ref": "CognitoUserPool"
+        },
+        "Description": "HealthSphere persona group read by the app from cognito:groups"
+      }
+    },
+    "ToolsLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "CreateTools",
+      "Properties": {
+        "RetentionInDays": {
+          "Ref": "LogRetentionDays"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-healthsphere-tools"
+          }
+        ]
+      }
+    },
+    "ToolsExecutionRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "CreateTools",
+      "Properties": {
+        "RoleName": {
+          "Fn::Sub": [
+            "${ExecRole}_TOOLS",
+            {
+              "ExecRole": {
+                "Fn::If": [
+                  "NamedExecutionRole",
+                  {
+                    "Ref": "ExecutionRoleName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-exec",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "Execution role of the HealthSphere tools function: it writes its own logs and nothing else.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "PermissionsBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-healthsphere-tools-role"
+          }
+        ]
+      }
+    },
+    "ToolsAccessPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "CreateTools",
+      "Properties": {
+        "ManagedPolicyName": {
+          "Fn::Sub": [
+            "${PolPrefix}TOOLS",
+            {
+              "PolPrefix": {
+                "Fn::If": [
+                  "NamedPolicyPrefix",
+                  {
+                    "Ref": "PolicyNamePrefix"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}-",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "HealthSphere tools function: write its own logs.",
+        "Roles": [
+          {
+            "Ref": "ToolsExecutionRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "WriteOwnLogs",
+              "Effect": "Allow",
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ToolsLogGroup",
+                  "Arn"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ToolsFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "CreateTools",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": [
+            "${FnName}-TOOLS",
+            {
+              "FnName": {
+                "Fn::If": [
+                  "NamedFunction",
+                  {
+                    "Ref": "FunctionName"
+                  },
+                  {
+                    "Fn::Sub": [
+                      "reva-interceptor-${S}",
+                      {
+                        "S": {
+                          "Fn::Select": [
+                            0,
+                            {
+                              "Fn::Split": [
+                                "-",
+                                {
+                                  "Fn::Select": [
+                                    2,
+                                    {
+                                      "Fn::Split": [
+                                        "/",
+                                        {
+                                          "Ref": "AWS::StackId"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Description": "The HealthSphere clinical tools, a gateway Lambda target. Created with a placeholder; connect-stack.sh --deploy-tools uploads the app's tools_lambda.py. No authorization here: the Reva interceptor decides first.",
+        "Runtime": "python3.12",
+        "Handler": "index.lambda_handler",
+        "Timeout": 30,
+        "MemorySize": 256,
+        "Role": {
+          "Fn::GetAtt": [
+            "ToolsExecutionRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "ToolsLogGroup"
+          }
+        },
+        "Code": {
+          "ZipFile": "def lambda_handler(event, context):\n    raise RuntimeError('The tools code is not uploaded yet: run connect-stack.sh with --deploy-tools (see the NextStep stack output)')\n"
+        },
+        "Tags": [
+          {
+            "Key": "Application",
+            "Value": "reva-agentcore"
+          },
+          {
+            "Key": "Name",
+            "Value": "reva-healthsphere-tools"
+          }
+        ]
+      },
+      "DependsOn": [
+        "ToolsAccessPolicy"
+      ]
+    },
+    "ToolsTarget": {
+      "Type": "AWS::BedrockAgentCore::GatewayTarget",
+      "Condition": "CreateTools",
+      "DependsOn": [
+        "GatewayInvokePolicy"
+      ],
+      "Properties": {
+        "GatewayIdentifier": {
+          "Fn::GetAtt": [
+            "AgentCoreGateway",
+            "GatewayId"
+          ]
+        },
+        "Name": "healthsphere-tools",
+        "Description": "The seven clinical tools",
+        "CredentialProviderConfigurations": [
+          {
+            "CredentialProviderType": "GATEWAY_IAM_ROLE"
+          }
+        ],
+        "TargetConfiguration": {
+          "Mcp": {
+            "Lambda": {
+              "LambdaArn": {
+                "Fn::GetAtt": [
+                  "ToolsFunction",
+                  "Arn"
+                ]
+              },
+              "ToolSchema": {
+                "InlinePayload": [
+                  {
+                    "Name": "get_patient",
+                    "Description": "Look up a patient by medical record number (MRN). Returns demographics, ward, service, attending clinician, status, allergies, vitals and active medications.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "get_lab_results",
+                    "Description": "Retrieve lab results for a patient by MRN. Returns every recorded panel with values and any flagged abnormality.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "place_order",
+                    "Description": "Place a clinical order for a patient — a lab test, medication or imaging study. order_type is one of lab, medication, imaging.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        },
+                        "order_type": {
+                          "Type": "string"
+                        },
+                        "detail": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn",
+                        "order_type",
+                        "detail"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "sign_order",
+                    "Description": "Sign or reject a clinical order that is awaiting signature. mrn is the patient the order is for. decision is either sign or reject. HITL-gated: pauses for a second clinician's approval before this hop is authorized.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "order_id": {
+                          "Type": "string"
+                        },
+                        "mrn": {
+                          "Type": "string"
+                        },
+                        "decision": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "order_id",
+                        "mrn"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "record_vitals",
+                    "Description": "Record a set of observations against a patient's chart. vitals is free text such as 'HR 82, BP 130/84, temp 37.1, SpO2 96%'.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        },
+                        "vitals": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn",
+                        "vitals"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "request_discharge",
+                    "Description": "Request discharge for an inpatient. Returns the discharge readiness assessment and what remains outstanding.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        },
+                        "reason": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn"
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "patient_discharge",
+                    "Description": "Discharge an admitted patient and release the bed. Carries the discharge out; request_discharge is the readiness check that comes first.",
+                    "InputSchema": {
+                      "Type": "object",
+                      "Properties": {
+                        "mrn": {
+                          "Type": "string"
+                        },
+                        "destination": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "mrn"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "InterceptorGatewayPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Condition": "CreateAgentCoreGateway",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "InterceptorFunction"
+        },
+        "Action": "lambda:InvokeFunction",
+        "Principal": "bedrock-agentcore.amazonaws.com",
+        "SourceAccount": {
+          "Ref": "AWS::AccountId"
+        },
+        "SourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "NextStep": {
+      "Description": "What to do now.",
+      "Value": {
+        "Fn::Sub": "The stack is ready except for code. Next, run the quickstart's connect-stack.sh with --stack ${AWS::StackName} --deploy-interceptor --deploy-tools: it downloads the interceptor from https://github.com/reva-ai/reva-agentcore-gateway-authorization and uploads it to ${InterceptorFunction}, uploads the tools function's code, and writes the app's config. Until then every gateway request is denied."
+      }
+    },
+    "InterceptorFunctionName": {
+      "Description": "Name of the interceptor function (use it with aws lambda update-function-code).",
+      "Value": {
+        "Ref": "InterceptorFunction"
+      }
+    },
+    "InterceptorFunctionArn": {
+      "Description": "ARN of the interceptor function. Attach it to your gateway as a REQUEST and RESPONSE interceptor.",
+      "Value": {
+        "Fn::GetAtt": [
+          "InterceptorFunction",
+          "Arn"
+        ]
+      }
+    },
+    "InterceptorConfiguration": {
+      "Description": "Only needed for a gateway this stack did not create: save as interceptors.json and pass it to aws bedrock-agentcore-control update-gateway --interceptor-configurations. The gateway this stack creates already has it.",
+      "Value": {
+        "Fn::Sub": "[{\"interceptor\": {\"lambda\": {\"arn\": \"${InterceptorFunction.Arn}\"}}, \"interceptionPoints\": [\"REQUEST\", \"RESPONSE\"], \"inputConfiguration\": {\"passRequestHeaders\": true}}]"
+      }
+    },
+    "TokenSecretArn": {
+      "Description": "The secret holding the RTG token (its ARN, or the name you gave in ExistingTokenSecretName). The function picks up a changed value within 5 minutes.",
+      "Value": {
+        "Fn::If": [
+          "CreateTokenSecret",
+          {
+            "Ref": "TokenSecret"
+          },
+          {
+            "Fn::If": [
+              "HasExistingArn",
+              {
+                "Ref": "ExistingTokenSecretArn"
+              },
+              {
+                "Ref": "ExistingTokenSecretName"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "ExecutionRoleArn": {
+      "Description": "Execution role of the interceptor function.",
+      "Value": {
+        "Fn::GetAtt": [
+          "InterceptorExecutionRole",
+          "Arn"
+        ]
+      }
+    },
+    "LogGroupName": {
+      "Description": "CloudWatch log group of the interceptor function. Each evaluated call logs one decision line.",
+      "Value": {
+        "Ref": "InterceptorLogGroup"
+      }
+    },
+    "GatewayInvokePermission": {
+      "Description": "Whether this stack gave your gateway's service role permission to invoke the interceptor.",
+      "Value": {
+        "Fn::If": [
+          "CreateGatewayRole",
+          "The stack created the gateway service role and gave it this permission. Add your targets' permissions to it.",
+          {
+            "Fn::If": [
+              "HasGatewayServiceRole",
+              "Added by this stack to the existing role",
+              "Not added: allow lambda:InvokeFunction on the interceptor for your gateway's service role, or set GatewayServiceRoleName"
+            ]
+          }
+        ]
+      }
+    },
+    "GatewayServiceRoleArn": {
+      "Condition": "HasGatewayServiceRole",
+      "Description": "ARN of the gateway's service role (created here, or the existing one you named). The agent runtimes' resource policies admit only this role.",
+      "Value": {
+        "Fn::Sub": [
+          "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${GwRole}",
+          {
+            "GwRole": {
+              "Fn::If": [
+                "NamedGatewayRole",
+                {
+                  "Ref": "GatewayServiceRoleName"
+                },
+                {
+                  "Fn::Sub": [
+                    "reva-gateway-${S}-role",
+                    {
+                      "S": {
+                        "Fn::Select": [
+                          0,
+                          {
+                            "Fn::Split": [
+                              "-",
+                              {
+                                "Fn::Select": [
+                                  2,
+                                  {
+                                    "Fn::Split": [
+                                      "/",
+                                      {
+                                        "Ref": "AWS::StackId"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CognitoUserPoolId": {
+      "Condition": "CreateCognito",
+      "Description": "The Cognito user pool backing the gateway's CUSTOM_JWT authorizer.",
+      "Value": {
+        "Ref": "CognitoUserPool"
+      }
+    },
+    "CognitoDiscoveryUrl": {
+      "Condition": "CreateCognito",
+      "Description": "Set as the gateway's authorizerConfiguration.customJWTAuthorizer.discoveryUrl.",
+      "Value": {
+        "Fn::Sub": "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}/.well-known/openid-configuration"
+      }
+    },
+    "GatewayAllowedClientIdsJson": {
+      "Condition": "CreateCognito",
+      "Description": "Set as the gateway's authorizerConfiguration.customJWTAuthorizer.allowedClients -- the human UI client plus the three per-agent machine clients.",
+      "Value": {
+        "Fn::Sub": "[\"${CognitoAppClientHuman}\",\"${CognitoAppClientSupervisor}\",\"${CognitoAppClientRecords}\",\"${CognitoAppClientAdmissions}\"]"
+      }
+    },
+    "CognitoTokenEndpoint": {
+      "Condition": "CreateCognito",
+      "Description": "OAuth2 token endpoint for the per-agent machine clients (client_credentials grant). Each agent runtime posts its own ClientId/ClientSecret here to get the bearer JWT it presents to the gateway.",
+      "Value": {
+        "Fn::Sub": "https://${CognitoUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com/oauth2/token"
+      }
+    },
+    "CognitoHumanAppClientId": {
+      "Condition": "CreateCognito",
+      "Description": "App client for the Hosted UI authorization-code+PKCE sign-in (matching HealthSphere's own auth.js), set as COGNITO_CLIENT_ID. The resulting JWT is forwarded as Authorization: Bearer to the gateway.",
+      "Value": {
+        "Ref": "CognitoAppClientHuman"
+      }
+    },
+    "CognitoAgentClientIds": {
+      "Condition": "CreateCognito",
+      "Description": "Per-agent machine client ids in one line (the Cognito*ClientId outputs hold the same values).",
+      "Value": {
+        "Fn::Sub": "supervisor=${CognitoAppClientSupervisor} records=${CognitoAppClientRecords} admissions=${CognitoAppClientAdmissions}"
+      }
+    },
+    "CognitoTestUserSecretsPrefix": {
+      "Condition": "CreateCognito",
+      "Description": "Each created user's generated password is in its own secret at <this prefix><username>, for example: aws secretsmanager get-secret-value --secret-id <prefix>emma.davis@healthsphere.com --query SecretString --output text",
+      "Value": {
+        "Fn::Sub": [
+          "reva/${FnName}/cognito-user/",
+          {
+            "FnName": {
+              "Fn::If": [
+                "NamedFunction",
+                {
+                  "Ref": "FunctionName"
+                },
+                {
+                  "Fn::Sub": [
+                    "reva-interceptor-${S}",
+                    {
+                      "S": {
+                        "Fn::Select": [
+                          0,
+                          {
+                            "Fn::Split": [
+                              "-",
+                              {
+                                "Fn::Select": [
+                                  2,
+                                  {
+                                    "Fn::Split": [
+                                      "/",
+                                      {
+                                        "Ref": "AWS::StackId"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "AgentCoreGatewayId": {
+      "Condition": "CreateAgentCoreGateway",
+      "Description": "This stack's AgentCore Gateway id -- the agent-upload script attaches targets/agents to this.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentCoreGateway",
+          "GatewayId"
+        ]
+      }
+    },
+    "AgentCoreGatewayArn": {
+      "Condition": "CreateAgentCoreGateway",
+      "Description": "This stack's AgentCore Gateway ARN.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentCoreGateway",
+          "GatewayArn"
+        ]
+      }
+    },
+    "AgentCoreGatewayUrl": {
+      "Condition": "CreateAgentCoreGateway",
+      "Description": "This stack's AgentCore Gateway endpoint URL.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentCoreGateway",
+          "GatewayUrl"
+        ]
+      }
+    },
+    "ModelAccessGranted": {
+      "Condition": "CreateModelAccess",
+      "Description": "Model ids this stack confirmed/accepted access for.",
+      "Value": {
+        "Fn::GetAtt": [
+          "ModelAccessGrant",
+          "ModelIds"
+        ]
+      }
+    },
+    "Region": {
+      "Description": "Region of this stack.",
+      "Value": {
+        "Ref": "AWS::Region"
+      }
+    },
+    "CognitoIssuer": {
+      "Condition": "CreateCognito",
+      "Description": "The app's COGNITO_ISSUER.",
+      "Value": {
+        "Fn::Sub": "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
+      }
+    },
+    "CognitoDomainUrl": {
+      "Condition": "CreateCognito",
+      "Description": "The app's COGNITO_DOMAIN (Hosted UI base URL).",
+      "Value": {
+        "Fn::Sub": "https://${CognitoUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com"
+      }
+    },
+    "CognitoMachineScope": {
+      "Condition": "CreateCognito",
+      "Description": "Scope each agent requests with client_credentials to authenticate as itself (the agents' COGNITO_SCOPE).",
+      "Value": "healthsphere-agents/invoke"
+    },
+    "CognitoSupervisorClientId": {
+      "Condition": "CreateCognito",
+      "Description": "Machine client id (read its secret with aws cognito-idp describe-user-pool-client).",
+      "Value": {
+        "Ref": "CognitoAppClientSupervisor"
+      }
+    },
+    "CognitoRecordsClientId": {
+      "Condition": "CreateCognito",
+      "Description": "Machine client id (read its secret with aws cognito-idp describe-user-pool-client).",
+      "Value": {
+        "Ref": "CognitoAppClientRecords"
+      }
+    },
+    "CognitoAdmissionsClientId": {
+      "Condition": "CreateCognito",
+      "Description": "Machine client id (read its secret with aws cognito-idp describe-user-pool-client).",
+      "Value": {
+        "Ref": "CognitoAppClientAdmissions"
+      }
+    },
+    "ToolsFunctionArn": {
+      "Condition": "CreateTools",
+      "Description": "The HealthSphere tools function registered on the gateway as the healthsphere-tools target.",
+      "Value": {
+        "Fn::GetAtt": [
+          "ToolsFunction",
+          "Arn"
+        ]
+      }
+    },
+    "ToolsFunctionName": {
+      "Condition": "CreateTools",
+      "Description": "The tools function the app's tools code is uploaded to (connect-stack.sh --deploy-tools).",
+      "Value": {
+        "Ref": "ToolsFunction"
+      }
+    }
+  },
+  "Rules": {
+    "OneExistingSecretOnly": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "ExistingTokenSecretArn"
+                  },
+                  ""
+                ]
+              },
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "ExistingTokenSecretName"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Set ExistingTokenSecretArn or ExistingTokenSecretName, not both."
+        }
+      ]
+    },
+    "RtgTokenNeeded": {
+      "RuleCondition": {
+        "Fn::And": [
+          {
+            "Fn::Equals": [
+              {
+                "Ref": "ExistingTokenSecretArn"
+              },
+              ""
+            ]
+          },
+          {
+            "Fn::Equals": [
+              {
+                "Ref": "ExistingTokenSecretName"
+              },
+              ""
+            ]
+          }
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "RevaRtgToken"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Set RevaRtgToken (your Reva RTG token), or give ExistingTokenSecretArn or ExistingTokenSecretName."
+        }
+      ]
+    },
+    "GatewayNeedsARole": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "CreateAgentCoreGateway"
+          },
+          "true"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "CreateGatewayServiceRole"
+                  },
+                  "true"
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "GatewayServiceRoleName"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CreateGatewayServiceRole is false, so set GatewayServiceRoleName to the existing role the gateway should use."
+        }
+      ]
+    },
+    "CognitoNeededForGateway": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "CreateAgentCoreGateway"
+          },
+          "true"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "CreateCognito"
+              },
+              "true"
+            ]
+          },
+          "AssertDescription": "CreateCognito must also be true when CreateAgentCoreGateway is true -- the gateway's authorizer reads the pool's discovery URL and client ids."
+        }
+      ]
+    }
+  }
+}

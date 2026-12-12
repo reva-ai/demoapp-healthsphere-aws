@@ -1,0 +1,266 @@
+/* HealthSphere clinical workspace — cool steel/slate, distinct from the Reva dashboard. */
+:root {
+  --ink: #0b1220; --ink-2: #16233b; --surface: #fff; --surface-2: #f5f7fa;
+  --line: #e2e8f0; --line-strong: #cbd5e1; --text: #16233b; --muted: #5b6b82; --inv: #eaf1f8;
+  --primary: #0e7490; --primary-strong: #0b5566; --primary-tint: #e6f4f7;
+  --stable: #16a34a; --guarded: #d97706; --critical: #dc2626;
+  --font: "Inter","Segoe UI",system-ui,sans-serif; --mono: "JetBrains Mono",ui-monospace,monospace;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: var(--font); color: var(--text); background: var(--surface-2); -webkit-font-smoothing: antialiased; }
+button { font-family: inherit; }
+.app { display: grid; grid-template-rows: 56px 1fr; height: 100%; }
+.topbar { display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: var(--inv); padding: 0 18px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.brand .mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg,var(--primary),#22d3ee); }
+.brand small { color: #8aa0bd; font-weight: 500; margin-left: 6px; }
+.who { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+.who .clin { text-align: right; line-height: 1.25; }
+.who .clin span { color: #8aa0bd; }
+.persona { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #14304a; color: #7dd3fc; border: 1px solid #1e415f; text-transform: capitalize; }
+.who button { background: transparent; color: var(--inv); border: 1px solid #2b3d59; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.who button:hover { background: #1c2c46; }
+.body { display: grid; grid-template-columns: 216px 1fr; min-height: 0; }
+.nav { background: var(--ink-2); color: var(--inv); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+.nav .group { padding: 0 12px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6b7d97; }
+.nav .navlink { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 6px; color: #b8c6da; font-size: 14px; cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%; }
+.nav .navlink:hover { background: #1f3050; color: #fff; }
+.nav .navlink.active { background: var(--primary); color: #fff; }
+.main { overflow: auto; padding: 22px 26px; container: main / inline-size; }
+/* The page follows the width of its column, not the window's: the assistant
+   docks beside it and the presenter can drag it wide. Widths are .main's
+   content box. Least-needed census columns give way first; anything still
+   too wide scrolls inside its panel rather than running under the assistant. */
+.census-wrap { overflow-x: auto; }
+table.census td.mrn { white-space: nowrap; }
+@container main (max-width: 760px) { table.census .c-vit { display: none; } }
+@container main (max-width: 560px) { table.census .c-loc { display: none; } }
+@container main (max-width: 800px) { .chart-grid { grid-template-columns: minmax(0, 1fr); } }
+@container main (max-width: 420px) { .vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.page-h { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 16px; }
+.page-h h1 { font-size: 20px; margin: 0; font-weight: 650; }
+.sub { color: var(--muted); font-size: 13px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+table.census { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.census thead th { text-align: left; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); }
+table.census tbody td { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+table.census tbody tr:last-child td { border-bottom: none; }
+table.census tbody tr { cursor: pointer; }
+table.census tbody tr:hover { background: var(--surface-2); }
+.mrn { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.railcell { position: relative; padding-left: 18px !important; }
+.railcell::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; }
+.railcell.stable::before { background: var(--stable); }
+.railcell.guarded::before { background: var(--guarded); }
+.railcell.critical::before { background: var(--critical); }
+.pill { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; text-transform: capitalize; }
+.pill.stable { color: var(--stable); background: #dcfce7; }
+.pill.guarded { color: var(--guarded); background: #fef3c7; }
+.pill.critical { color: var(--critical); background: #fee2e2; }
+.chart-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,.06); padding: 16px 18px; margin-bottom: 18px; }
+.card h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.vitals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.vital { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.vital .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.vital .val { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.allergy { display: inline-block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 3px 9px; border-radius: 6px; font-size: 12px; margin: 0 6px 6px 0; }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.row:last-child { border-bottom: none; }
+.tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+.tag.signed { background: #dcfce7; color: var(--stable); }
+.tag.draft { background: #e2e8f0; color: #475569; }
+.back { background: none; border: 0; color: var(--primary); cursor: pointer; font-size: 13px; padding: 0; margin-bottom: 10px; }
+.assist-h { display: flex; align-items: center; gap: 8px; }
+.assist-h .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg,var(--primary),#22d3ee); }
+.act-btn { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; padding: 11px 13px; margin-bottom: 8px; cursor: pointer; font-size: 14px; color: var(--text); }
+.act-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-tint); }
+.act-btn:disabled { opacity: .5; cursor: not-allowed; }
+.act-btn .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.trace { margin-top: 12px; background: #0b1220; color: #cbd5e1; border-radius: 7px; padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6; overflow-x: auto; }
+.trace .k { color: #67e8f9; }
+.trace .chain { color: #86efac; }
+.login-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.center { display: grid; place-items: center; height: 100%; color: var(--muted); }
+
+/* ---- Copilot Care Assistant (right-docked, reflows beside content) ---- */
+.assist-toggle { display: inline-flex; align-items: center; gap: 7px; background: transparent; color: var(--inv); border: 1px solid #2b3d59; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.assist-toggle:hover { background: #1c2c46; }
+.assist-toggle.on { background: var(--primary); border-color: var(--primary); }
+.assist-toggle .spark { width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 6px #22d3ee; }
+.assistant { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; position: relative; }
+/* Drag the left edge to resize the assistant (hs-app.jsx App); double-click resets. */
+.assistant .a-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 5; touch-action: none; }
+.assistant .a-resize:hover, body.hs-resizing .assistant .a-resize { background: linear-gradient(90deg, transparent 3px, var(--primary) 3px, var(--primary) 5px, transparent 5px); opacity: .6; }
+body.hs-resizing { user-select: none; cursor: ew-resize; }
+.assistant .a-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.assistant .a-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.assistant .a-title .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--primary), #22d3ee); }
+.assistant .a-close { background: none; border: 0; cursor: pointer; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 4px; }
+.assistant .a-close:hover { color: var(--text); }
+.assistant .a-ctx { padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); flex: none; }
+.assistant .a-ctx b { color: var(--text); }
+.assistant .a-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.assistant .a-empty { color: var(--muted); font-size: 13px; text-align: center; margin: 30px 10px 0; line-height: 1.5; }
+.msg { max-width: 92%; font-size: 14px; line-height: 1.5; flex-shrink: 0; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--primary); color: #fff; padding: 9px 13px; border-radius: 12px 12px 3px 12px; }
+.msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); padding: 10px 13px; border-radius: 12px 12px 12px 3px; }
+/* A policy refusal is NOT an answer. As a plain assistant bubble it read as
+   though the request had succeeded, which is the one thing a deny must never
+   look like. Amber rail, tinted ground, label. Built on --guarded, the
+   workspace's own amber, so it belongs to this design rather than being
+   imported from the FinBot widget it mirrors. */
+.msg.assistant.blocked { background: #fffbeb; border-color: #fde68a; border-left: 3px solid var(--guarded); color: #78350f; }
+.msg-blocked-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #b45309; margin-bottom: 4px; }
+/* Which store policy refused the hop — a panel inside the amber card, so the
+   agent's own reply still reads underneath it. */
+.hs-why { background: rgba(255,255,255,.7); border: 1px solid #fde68a; border-radius: 8px; padding: 7px 9px; margin: 2px 0 8px; white-space: normal; }
+.hs-why-kind { display: block; font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #b45309; }
+.hs-why-name { display: block; font-size: 12px; font-weight: 700; color: #78350f; }
+.hs-why-text { display: block; font-size: 12.5px; margin-top: 3px; }
+/* Authorization could not be COMPLETED — not a refusal, so not the amber rail. */
+.msg.assistant.fault { background: #f0f9ff; border-color: #bae6fd; border-left: 3px solid #0284c7; color: #0c4a6e; }
+.msg-fault-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #0369a1; margin-bottom: 4px; }
+.msg.blocked .meta, .msg.fault .meta { color: inherit; opacity: .75; }
+/* The session changed under this panel. Not an answer, not a refusal. */
+.msg.notice { align-self: stretch; max-width: 100%; background: var(--surface-2); border: 1px dashed var(--line-strong); color: var(--muted); font-size: 12.5px; padding: 8px 11px; border-radius: 8px; }
+/* Lab results on the chart (hs-app.jsx LabReport): the report as the Records Agent receives it. */
+.lab-report { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: var(--ink, #1e293b); }
+.lab-cds { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.lab-cds-src { font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.lab-cds-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.lab-cds-note { margin-bottom: 6px; padding: 6px 8px; border-radius: 6px; background: #fef2f2; color: #7f1d1d; font-size: 12px; }
+.lab-cds.marked { border-color: #fecaca; }
+.lab-cds.marked .lab-report { background: #fee2e2; color: #7f1d1d; border-left: 3px solid #dc2626; padding: 4px 6px; border-radius: 4px; }
+/* What the agent did (hs-app.jsx AgentSteps): each hop and how it ended, under the reply. */
+.hs-steps { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(15,23,42,.1); font-size: 12px; white-space: normal; }
+.hs-steps > summary { cursor: pointer; font-weight: 600; }
+.hs-steps ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.hs-step { position: relative; padding: 4px 0 4px 20px; }
+.hs-step-icon { position: absolute; left: 0; top: 4px; }
+.hs-step-hop { font-weight: 600; }
+.hs-step.denied .hs-step-hop { color: #b45309; }
+.hs-step-detail, .hs-step-why, .hs-step-flag { display: block; overflow-wrap: anywhere; }
+.hs-step-detail { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.hs-step-why { color: #92400e; margin-top: 2px; }
+.hs-step-flag { color: #b91c1c; font-weight: 600; margin-top: 2px; }
+.hs-step-quote { display: block; margin: 4px 0 2px; padding: 3px 0 3px 8px; border-left: 3px solid #dc2626; color: #7f1d1d; font-style: italic; overflow-wrap: anywhere; }
+.hs-step-open { background: none; border: none; padding: 0; margin-top: 2px; cursor: pointer; color: var(--primary); font-size: 12px; font-weight: 600; }
+.hs-step-open:hover { text-decoration: underline; }
+.hs-steps-note { margin-top: 6px; font-size: 11px; color: var(--muted); }
+.msg .meta { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line-strong); padding-top: 7px; }
+.msg .meta .chain { color: #0b7a5c; margin-top: 3px; }
+.a-input { border-top: 1px solid var(--line); padding: 12px; display: flex; gap: 8px; flex: none; align-items: flex-end; }
+/* Seed prompts: above the input rather than in the thread, so they never read
+   as the assistant saying something. */
+.a-chips { border-top: 1px solid var(--line); padding: 10px 12px 0; display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.a-chips + .a-input { border-top: none; }
+.a-chip { background: var(--primary-tint); border: 1px solid #b6dde6; color: var(--primary-strong); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; line-height: 1.35; text-align: left; cursor: pointer; max-width: 100%; }
+.a-chip:hover { border-color: var(--primary); background: #d3edf2; }
+/* The presenter's card on a seed chip: what the beat shows and what to expect. */
+.a-chip-tip { position: fixed; z-index: 1000; width: 300px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 10px 12px; border-radius: 8px; background: var(--ink); color: #dbe4ee; box-shadow: 0 8px 24px rgba(11, 18, 32, .28); font-size: 12px; line-height: 1.45; pointer-events: none; }
+.a-chip-tip .a-tip-kind { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #67e8f9; margin-bottom: 4px; }
+.a-chip-tip .a-tip-shows { color: #f8fafc; margin-bottom: 6px; }
+.a-chip-tip .a-tip-row { display: flex; gap: 8px; margin-top: 3px; }
+.a-chip-tip .a-tip-row b { flex: 0 0 44px; color: #94a3b8; font-weight: 600; }
+.a-input textarea { flex: 1; resize: none; border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 14px; min-height: 40px; max-height: 120px; }
+.a-input textarea:focus { outline: none; border-color: var(--primary); }
+.a-send { background: var(--primary); color: #fff; border: 0; border-radius: 8px; padding: 0 16px; height: 40px; font-weight: 600; cursor: pointer; }
+.a-send:hover:not(:disabled) { background: var(--primary-strong); }
+.a-send:disabled { opacity: .5; cursor: not-allowed; }
+
+/* typing indicator (assistant is thinking) */
+.msg.assistant.typing { display: inline-flex; gap: 4px; align-items: center; padding: 12px 14px; }
+.msg.assistant.typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .4; animation: hs-blink 1.2s infinite both; }
+.msg.assistant.typing span:nth-child(2) { animation-delay: .2s; }
+.msg.assistant.typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes hs-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+/* Care Assistant — session controls */
+.a-actions { display: flex; align-items: center; gap: 8px; }
+.a-new { background: transparent; border: 1px solid var(--line); border-radius: 6px;
+  color: var(--muted); font-size: 12px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.a-new:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-tint); }
+.a-new:disabled { opacity: .45; cursor: default; }
+
+/* ---- Reva runtime token: Connect step, field, chip, dialog ---------------- */
+/* Built on the tokens above; nothing new is a colour of its own except the
+   amber notice, which matches the guarded state. */
+.rv-page { min-height: 100%; display: grid; place-items: center; padding: 32px 16px; background: var(--surface-2); }
+.rv-card { width: min(460px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06); padding: 28px 28px 22px; }
+.rv-card h1 { font-size: 20px; font-weight: 650; margin: 0 0 6px; color: var(--text); }
+.rv-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.rv-top .brand { color: var(--ink); font-size: 15px; }
+.rv-step { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--primary);
+  background: var(--primary-tint); border-radius: 999px; padding: 3px 10px; }
+.rv-lede { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 0 0 18px; }
+.rv-form { display: flex; flex-direction: column; }
+.rv-label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.rv-field { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line-strong); border-radius: 7px;
+  background: var(--surface); padding-right: 4px; transition: border-color .12s, box-shadow .12s; }
+.rv-field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
+.rv-field.invalid { border-color: var(--critical); }
+.rv-field.ro { background: var(--surface-2); }
+.rv-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 10px 12px;
+  font-family: var(--mono); font-size: 13px; color: var(--text); }
+.rv-field input::placeholder { font-family: var(--font); color: #94a3b8; }
+.rv-icon { border: 0; background: transparent; color: var(--primary); font-size: 12px; font-weight: 600;
+  padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+.rv-icon:hover:not(:disabled) { background: var(--primary-tint); }
+.rv-icon:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.rv-icon:disabled { color: #94a3b8; cursor: default; }
+.rv-help { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.rv-help b { color: var(--text); font-weight: 600; }
+.rv-err { color: var(--critical); font-size: 12px; margin: 4px 0 0; min-height: 16px; }
+.rv-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 7px; padding: 10px 12px;
+  font-size: 12.5px; line-height: 1.45; margin-bottom: 14px; }
+.rv-check { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 18px; font-size: 13px; color: var(--text); cursor: pointer; }
+.rv-check input { margin-top: 2px; accent-color: var(--primary); }
+.rv-check small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.rv-actions { display: flex; gap: 8px; }
+.rv-btn { flex: 1; border-radius: 7px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+.rv-btn.primary { background: var(--primary); color: #fff; }
+.rv-btn.primary:hover:not(:disabled) { background: var(--primary-strong); }
+.rv-btn.primary:disabled { background: #9cc7d1; cursor: not-allowed; }
+.rv-btn.ghost { background: var(--surface); color: var(--text); border-color: var(--line-strong); }
+.rv-btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.rv-btn.danger { background: var(--surface); color: var(--critical); border-color: #fecaca; }
+.rv-btn.danger:hover:not(:disabled) { background: #fef2f2; }
+.rv-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rv-note { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 18px 0 0; }
+.rv-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px;
+  border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.rv-foot b { color: var(--text); }
+.rv-link { border: 0; background: none; color: var(--primary); cursor: pointer; font-size: 12.5px; padding: 0; }
+.rv-link:hover { text-decoration: underline; }
+.rv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Topbar chip, on the dark bar — same family as .persona. */
+.rv-chipwrap { position: relative; }
+.who .rv-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; padding: 4px 10px;
+  border-radius: 999px; background: #14304a; color: #d6e4f2; border: 1px solid #1e415f; }
+.who .rv-chip:hover { background: #1a3b5a; }
+.rv-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.18); }
+.rv-fp { font-family: var(--mono); font-weight: 500; color: #8aa0bd; }
+.rv-pop .rv-fp, .rv-help .rv-fp { color: var(--muted); }
+.rv-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 320px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 14px; }
+.rv-pop-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; }
+.rv-ok { font-size: 11px; font-weight: 600; color: var(--stable); background: #dcfce7; border-radius: 5px; padding: 2px 7px; }
+.rv-pop .rv-when { margin: 0 0 12px; }
+.rv-pop .rv-actions { margin-top: 12px; }
+.rv-pop .rv-btn { font-size: 13px; padding: 8px 10px; }
+.who .rv-pop button.rv-btn.ghost { color: var(--text); border-color: var(--line-strong); }
+.who .rv-pop button.rv-btn.danger { color: var(--critical); border-color: #fecaca; }
+.who .rv-pop button.rv-icon { color: var(--primary); border: 0; padding: 6px 8px; }
+.who .rv-pop button:hover { background: var(--surface-2); }
+/* Dialog. Above everything the workspace draws, the assistant panel included. */
+.rv-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(11,18,32,.45); display: grid; place-items: center; padding: 16px; }
+.rv-modal { position: relative; }
+.rv-x { position: absolute; top: 12px; right: 14px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; }
+.rv-x:hover { color: var(--text); }
+/* In a chat bubble: the way out of a token problem. */
+.rv-fix { display: inline-block; align-self: flex-start; margin-top: 8px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--primary);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; cursor: pointer; }
+.rv-fix:hover { border-color: var(--primary); background: var(--primary-tint); }

@@ -1,0 +1,9 @@
+# Build outputs and archives (the quickstart builds the interceptor zip outside the repo).
+*.zip
+*.jar
+*.exe
+
+# Per-host config: `.config` holds the Reva token, AWS keys and the Slack
+# signing secret. A backup of a secrets file is a secrets file too.
+.config
+.config.bak*

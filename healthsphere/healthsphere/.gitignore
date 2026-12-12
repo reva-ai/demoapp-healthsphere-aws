@@ -1,0 +1,19 @@
+*.egg-info/
+*.log
+*.pyc
+.bedrock_agentcore.yaml
+.bedrock_agentcore/
+.env
+.env.*
+.venv/
+__pycache__/
+build/
+dist/
+node_modules/
+
+# macOS Finder metadata — never useful in a repo.
+.DS_Store
+
+# Local run artefacts and per-host config (run.sh).
+.config
+.runtime/

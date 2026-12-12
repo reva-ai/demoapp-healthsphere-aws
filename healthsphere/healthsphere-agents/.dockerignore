@@ -1,0 +1,37 @@
+# Keep secrets and dead weight out of the image.
+#
+# The Dockerfile does `COPY . ./`, so without this file everything in the
+# working tree lands in a pushed ECR layer. That included env/dev.env and
+# env/preview.env — which hold live RTG_AUTH_TOKEN values. .gitignore keeps
+# them out of git, and the image put them back. Verified present in
+# 58e6f074ffe5 before this file existed.
+#
+# Nothing inside the container reads env/*.env. deploy.sh reads them on the
+# HOST and injects the values as AgentCore environment variables; the runtime
+# only ever sees os.environ.
+
+# Credentials.
+env/*.env
+
+# 3 MB of history nothing at runtime needs — and deploy.sh writes FETCH_HEAD
+# into it mid-run, so it also perturbs the build context.
+.git
+.gitignore
+
+# Build and editor droppings.
+__pycache__/
+**/__pycache__/
+*.pyc
+.DS_Store
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Artefacts that are outputs, not inputs.
+*.zip
+scratch/
+healthsphere-topology/
+
+# Docs are not needed at runtime. README.md is the exception: pyproject
+# declares `readme = "README.md"` and hatchling reads it during uv sync, so
+# excluding it breaks the build.
