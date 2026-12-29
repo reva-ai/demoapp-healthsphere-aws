@@ -1002,7 +1002,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState("patients");
   const [open, setOpen] = useState(null); // { id, name } when a chart is open
-  // Open by default, as SecureBank's FinBot is: the assistant is the demo's
+  // Open by default: the assistant is the demo's
   // working surface. Only the workspace renders it — the loading and Connect
   // steps return before it — and the topbar button still closes it.
   const [assistantOpen, setAssistantOpen] = useState(true);

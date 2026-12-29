@@ -109,8 +109,7 @@ body.hs-resizing { user-select: none; cursor: ew-resize; }
 /* A policy refusal is NOT an answer. As a plain assistant bubble it read as
    though the request had succeeded, which is the one thing a deny must never
    look like. Amber rail, tinted ground, label. Built on --guarded, the
-   workspace's own amber, so it belongs to this design rather than being
-   imported from the FinBot widget it mirrors. */
+   workspace's own amber, so it belongs to this design. */
 .msg.assistant.blocked { background: #fffbeb; border-color: #fde68a; border-left: 3px solid var(--guarded); color: #78350f; }
 .msg-blocked-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #b45309; margin-bottom: 4px; }
 /* Which store policy refused the hop — a panel inside the amber card, so the

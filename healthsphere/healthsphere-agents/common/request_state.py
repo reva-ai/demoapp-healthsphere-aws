@@ -1,7 +1,6 @@
 """Per-request state, isolated between concurrent requests.
 
-Ported from the SecureBank integration, where this was a live bug rather than a
-theoretical one: process-wide globals meant two users in flight at once
+This was a live bug in an earlier demo, not a theoretical one: process-wide globals meant two users in flight at once
 overwrote each other's token and principal, so a tool call could run with the
 *other* user's credential.
 

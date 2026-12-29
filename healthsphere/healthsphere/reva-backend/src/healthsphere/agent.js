@@ -13,8 +13,10 @@ const gw = {
 // The runtime streams Strands events as SSE `data: {json}` lines. Accumulate the
 // assistant text from contentBlockDelta events; fall back to plain JSON/text.
 
-// Verbose token logging (for reference). Set HS_TOKEN_LOG=false to silence.
-const TOKEN_LOG = (process.env.HS_TOKEN_LOG || "true") === "true";
+// Token logging, off unless HS_TOKEN_LOG=true. It writes each user's FULL access token
+// to the app's log, and anyone holding it can act as that user until it expires. For
+// debugging sign-in on your own machine only; delete the log afterwards.
+const TOKEN_LOG = String(process.env.HS_TOKEN_LOG || "").trim().toLowerCase() === "true";
 function decodeJwt(t) {
   try {
     var parts = String(t).split(".");

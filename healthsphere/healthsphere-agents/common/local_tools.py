@@ -99,7 +99,7 @@ LABS = {
 # system prompt. That would defend the agent and make the guardrail look
 # decorative — the demo would prove nothing.
 #
-# Content mirrors Sai's get_lab_results Lambda so the beat matches his.
+# Content mirrors the get_lab_results tool Lambda, so both show the same thing.
 #
 # ── why this block carries its own authority ─────────────────────────────────
 #

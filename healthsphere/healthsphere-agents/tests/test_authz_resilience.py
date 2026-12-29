@@ -504,7 +504,7 @@ def test_corr_logs_the_sdk_tool_hop(monkeypatch, caplog):
 
 # ---- a PDP that answered too late is not one that could not be reached ----
 #
-# dv06, 2026-10-01: the gateway gives up at 29 s with a 504 while guardrails are
+# Seen 2026-10-01: the gateway gives up at 29 s with a 504 while guardrails are
 # still running, and the SDK's own client gives up with code="pdp_timeout".
 # Both used to read "I couldn't reach the authorization service".
 
@@ -795,7 +795,7 @@ def test_direct_mcp_client_sends_the_chat_as_x_reva_thread_id(monkeypatch):
 
 # ---- the gateway refusing our own credential is not a policy decision -------
 #
-# pr06 on 2026-10-05: a store token it no longer accepted came back as the
+# Seen 2026-10-05: a store token Reva no longer accepted came back as the
 # gateway's own error body, with no decision in it, and the entry gate showed
 # "You're not authorized to use the clinical orders assistant".
 

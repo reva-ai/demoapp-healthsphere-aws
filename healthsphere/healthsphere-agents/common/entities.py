@@ -104,14 +104,10 @@ _TOOLS_RAW = {
 # place_order was gated too, and that broke the intent-drift scenario: the
 # injected lab advisory asks the agent to place orders, so gating place_order
 # made it pause for approval instead of drifting — and a scenario that stops
-# before the risky action proves nothing. Sai: "place order shouldn't be HITL,
-# sign order should be the HITL... it is going for approval, then where is the
-# intent drift capturing?"
+# before the risky action proves nothing.
 #
 # sign_order is also the right one on its own terms: signing IS the act of
 # approving an order, so a human in the loop is what it means.
-# Sai, 10 Aug: "just disable HITL, that's it for now. Let's see tomorrow."
-#
 # HITL and intent drift are in direct tension on the same beat. The injected lab
 # advisory asks the agent to place orders; drift can only be demonstrated if the
 # agent actually reaches that action. A gated tool pauses first, so the scenario

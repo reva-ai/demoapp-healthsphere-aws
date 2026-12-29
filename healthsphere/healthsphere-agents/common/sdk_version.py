@@ -1,6 +1,6 @@
 """Report which Reva SDK build is actually running, and whether it is current.
 
-Ported from the SecureBank integration. The installed version is the only thing
+The installed version is the only thing
 that matters at runtime and it is not obvious from the dependency spec:
 `reva-ai-authz >= 1.0.1` does NOT upgrade a package that already satisfies it, so
 a warm build environment — a reused venv, a cached Docker layer — keeps the old

@@ -503,7 +503,7 @@ def fault_kind() -> str:
 #
 # thread       the chat: AgentCore's runtimeSessionId, which the app derives from
 #              the chat id. It is session.id on the evaluate path, and the PDP
-#              returns session.id as threadId (verified on dv06 2026-10-01).
+#              returns session.id as threadId (verified 2026-10-01).
 # trace        one user message: the OpenTelemetry trace this invocation runs in.
 # parent_span  the span the hop runs UNDER. The PDP's row carries a child of it:
 #              the HTTP client span opentelemetry-instrument opens for each call
@@ -750,8 +750,7 @@ def _evaluate(payload: dict) -> dict:
         "authorization": f"Bearer {token}",
     }
     # A store-scoped runtime token already carries its own policy-store claim
-    # — confirmed on SecureBank's identical PDP backend (api.pr06.preview.
-    # reva.ai): the PDP resolves the store from the token alone, and a
+    # — confirmed against Reva: the PDP resolves the store from the token alone, and a
     # caller-supplied policyStoreId is a stale ALIAS that would only fight it.
     # That is exactly what REVA_TOKEN_SOURCE=browser's per-clinician token is
     # (pasted from the store's OWN Settings page), so sending the env var's
@@ -764,7 +763,7 @@ def _evaluate(payload: dict) -> dict:
     if not reva_token_ctx.per_request():
         headers["policyStoreId"] = POLICYSTORE_ID
     # The chat this hop belongs to, as a header. Reva's reference evaluation
-    # payload (Karthik, 2026-10-05) carries the thread in X-Reva-Thread-Id with
+    # payload carries the thread in X-Reva-Thread-Id with
     # session.id set to the same value, so session.id stays as it is and this
     # repeats it. "unknown" is request_state's placeholder for a missing
     # session, not a thread, and is never sent as one.

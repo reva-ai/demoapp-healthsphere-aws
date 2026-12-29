@@ -126,3 +126,7 @@ SLACK_APPROVER_MAP=
 # anywhere real. Note the Slack card claims a second clinician is required
 # regardless of this setting.
 HS_HITL_MAKER_CHECKER=false
+
+# ═══ Debugging ══════════════════════════════════════════════════════════════
+# true writes each user's full access token to the app's log. Keep it off.
+HS_TOKEN_LOG=false

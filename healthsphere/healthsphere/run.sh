@@ -9,10 +9,8 @@
 #   ./run.sh install      install deps only, no boot
 #   ./run.sh check        preflight the config without starting anything
 #
-# Reads `.config` (gitignored). Mirrors securebank/run.sh, with one important
-# difference: some demos run their agents locally and only leaves the box for the
-# model. HealthSphere does NOT. The three LangGraph agents run as AgentCore
-# runtimes in AWS and the model is called by THEM, not by this app. So the only
+# Reads `.config` (gitignored). The agents do NOT run here: the three LangGraph
+# agents run as AgentCore runtimes in AWS and the model is called by THEM, not by this app. So the only
 # process here is the Node app; everything it talks to is remote:
 #
 #     this box ──▶ AgentCore supervisor ──▶ records / admissions
