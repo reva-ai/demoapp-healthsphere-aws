@@ -93,6 +93,11 @@ IMAGE="$REGISTRY/$REPO:latest"
 ROLE_NAME="${HS_ROLE_NAME:-AgentCore-healthsphere-agent-exec}"
 ROLE_ARN="arn:aws:iam::$ACCOUNT:role/$ROLE_NAME"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# AgentCore hands a runtime only the headers its OWN allowlist names; the gateway
+# target's allowedRequestHeaders is a separate list. Without Txn-Token here the
+# agent never sees its token and Reva judges every nested call as the user.
+# update-agent-runtime replaces the whole configuration, so it is sent each time.
+HEADER_ALLOWLIST='{"requestHeaderAllowlist":["Txn-Token","X-REVA-TOKEN","traceparent","baggage"]}'
 
 # Cognito app clients — one per agent, client_credentials only. These are the
 # same ids that form the base of the agent entity ids in common/entities.py:
@@ -293,7 +298,9 @@ create_runtime() {  # name  role  [extra env json fragment]
 d = json.load(sys.stdin) or {}
 for k in ("RTG_URL", "RTG_AUTH_TOKEN", "POLICYSTORE_ID"):
     print(d.get(k, ""))' 2>/dev/null)" || cur=$'\n\n'
-    { read -r cur_url; read -r cur_tok; read -r cur_store; } <<< "$cur"
+    # "|| true": with none of the three set, read hits end of input and set -e
+    # would end the deploy here without a message.
+    { read -r cur_url; read -r cur_tok; read -r cur_store; } <<< "$cur" || true
   fi
   local eff_url="${RTG_URL:-$cur_url}"
   local eff_tok="${RTG_AUTH_TOKEN:-$cur_tok}"
@@ -456,6 +463,7 @@ for k in ("RTG_URL", "RTG_AUTH_TOKEN", "POLICYSTORE_ID"):
       --network-configuration '{"networkMode":"PUBLIC"}' \
       --role-arn "$ROLE_ARN" \
       --environment-variables "{$env}" \
+      --request-header-configuration "$HEADER_ALLOWLIST" \
       --query 'status' --output text
   else
     echo "  creating $name"
@@ -465,6 +473,7 @@ for k in ("RTG_URL", "RTG_AUTH_TOKEN", "POLICYSTORE_ID"):
       --network-configuration '{"networkMode":"PUBLIC"}' \
       --role-arn "$ROLE_ARN" \
       --environment-variables "{$env}" \
+      --request-header-configuration "$HEADER_ALLOWLIST" \
       --query 'status' --output text
   fi
 }

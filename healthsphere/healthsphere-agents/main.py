@@ -294,7 +294,11 @@ def _gateway_txn_token_from_headers() -> str:
     """
     headers = BedrockAgentCoreContext.get_request_headers() or {}
     lowered = {k.lower(): v for k, v in headers.items()}
-    return lowered.get("x-transaction-token") or lowered.get("x-reva-token") or ""
+    # The interceptor injects this hop's token as Txn-Token / X-REVA-TOKEN.
+    # X-Transaction-Token is what the CALLER sent: on an agent -> agent hop that
+    # is the caller's own token, so reading it first names the wrong agent.
+    return (lowered.get("txn-token") or lowered.get("x-reva-token")
+            or lowered.get("x-transaction-token") or "")
 
 
 # The SDK takes its platform credential from THIS invocation's token, not from

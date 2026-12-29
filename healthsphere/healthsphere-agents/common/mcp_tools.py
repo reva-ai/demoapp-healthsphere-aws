@@ -164,6 +164,13 @@ def _gateway_mcp_headers(role: str, st: dict, tid: str) -> dict:
     bearer = st.get("access_token") or st.get("user_token") or ""
     if bearer:
         headers["Authorization"] = f"Bearer {bearer}"
+    # The transaction token the interceptor minted on the hop that invoked this
+    # runtime (main.py, _gateway_txn_token_from_headers). With it Reva sees the
+    # calling AGENT as the subject; without it every tool call is the user's.
+    # Same header name as common/a2a.py's _via_gateway().
+    txn = st.get("gateway_txn_token") or ""
+    if txn:
+        headers["X-Transaction-Token"] = txn
     return headers
 
 
@@ -274,6 +281,7 @@ async def _call_mcp_tool(tool_name: str, arguments: dict, role: str = ""):
     url = MCP_URL
     wire_name = tool_name
     headers = {}
+    meta = None
     if tid and tid != "unknown":
         headers["X-Reva-Thread-Id"] = tid
 
@@ -283,6 +291,12 @@ async def _call_mcp_tool(tool_name: str, arguments: dict, role: str = ""):
         # convention GA's own gateway targets use.
         wire_name = f"{HS_TOOLS_TARGET}___{tool_name}"
         headers.update(_gateway_mcp_headers(role, st, tid))
+        # The approval outcome, for the reject and separation-of-duties forbids.
+        # Through the gateway only the arguments and _meta become policy context,
+        # so without this a rejected action looks like an ordinary one.
+        if tool_name in entities.REQUIRES_APPROVAL_TOOLS:
+            meta = {k: v for k, v in reva._hitl_context(st.get("hitl")).items()
+                    if not k.endswith("hitl_approval_id")} or None
 
     headers = headers or None
 
@@ -292,7 +306,9 @@ async def _call_mcp_tool(tool_name: str, arguments: dict, role: str = ""):
         async with streamablehttp_client(url, headers=headers) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                return await session.call_tool(wire_name, arguments)
+                # No fallback without meta: that would run a rejected action.
+                kw = {"meta": meta} if meta else {}
+                return await session.call_tool(wire_name, arguments, **kw)
     except Exception as exc:  # noqa: BLE001
         if HS_GATEWAY_URL:
             reclassified = _reclassify_gateway_error(exc)
