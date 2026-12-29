@@ -860,6 +860,24 @@ async def _invoke(payload, context):
             reva.record_hop(entities.ID_BY_ROLE["supervisor"], "invokeAgent",
                             "Agent", entities.ID_BY_ROLE[ROLE])
 
+    # The app re-invokes with the verdict once somebody has decided. Repeat exactly
+    # the call they were shown, not the conversation (mcp_tools.replay_decided).
+    _verdict = st.get("hitl") if isinstance(st.get("hitl"), dict) else {}
+    if _verdict.get("status") in ("approved", "rejected") and _verdict.get("action"):
+        from common import mcp_tools  # noqa: PLC0415
+        if mcp_tools.can_replay(ROLE, _verdict["action"]):
+            text = await mcp_tools.replay_decided(
+                ROLE, _verdict["action"], _verdict.get("arguments") or {})
+            _tid = st.get("thread_id") or session_id
+            return {"thread_id": _tid, "threadId": _tid, "session_id": session_id,
+                    "output": {"message": text, "role": ROLE, "denied": reva.was_denied(),
+                               "thread_id": _tid, "threadId": _tid,
+                               "fault": reva.fault_kind(), "deny": reva.deny_detail(),
+                               "history_message": "",
+                               "answered": int(st.get("answered") or 0),
+                               "fault_texts": list(st.get("fault_texts") or []),
+                               "steps": activity.public()}}
+
     graph = await get_graph()
     result = await graph.ainvoke({"messages": [HumanMessage(content=prompt)]})
 
@@ -886,6 +904,10 @@ async def _invoke(payload, context):
                 # Business language only — a clinician never sees policy
                 # vocabulary.
                 "display_message": pending["display_message"],
+                # Reva's token for the replay, when an `ask` policy raised this.
+                # The app's server holds it; it never reaches the browser.
+                "approval_token": pending.get("approval_token", ""),
+                "approval_expires_at": pending.get("approval_expires_at", ""),
                 "output": {"message": text, "role": ROLE,
                            "thread_id": st.get("thread_id") or session_id,
                            "threadId": st.get("thread_id") or session_id,

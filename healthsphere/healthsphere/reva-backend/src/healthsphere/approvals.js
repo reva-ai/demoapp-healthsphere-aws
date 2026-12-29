@@ -32,8 +32,12 @@ function isExpired(rec) {
 
 /* Create a pending approval from what the agent handed back. */
 function create({ action, arguments: args, requester, requesterName, sessionId,
-                  prompt, patientRef, displayMessage, bearer, idToken, revaToken }) {
+                  prompt, patientRef, displayMessage, bearer, idToken, revaToken,
+                  approvalToken, approvalExpiresAt }) {
   const now = new Date();
+  // Never open for longer than Reva's own token: approving after that asks again.
+  const revaExpiry = Date.parse(approvalExpiresAt || "");
+  const expiry = Math.min(now.getTime() + TTL_MS, Number.isNaN(revaExpiry) ? Infinity : revaExpiry);
   const rec = {
     approval_id: newId(),
     status: "pending",
@@ -51,7 +55,7 @@ function create({ action, arguments: args, requester, requesterName, sessionId,
     patient_ref: patientRef || "",
     display_message: displayMessage,
     created_at: now.toISOString(),
-    expires_at: new Date(now.getTime() + TTL_MS).toISOString(),
+    expires_at: new Date(expiry).toISOString(),
     decided_at: null,
     approver: null,
     approver_display: null,
@@ -65,6 +69,9 @@ function create({ action, arguments: args, requester, requesterName, sessionId,
     replay_done: false,
     // What the replay's authorization concluded: {denied, deny, fault, traceId}.
     replay_outcome: null,
+    // Reva's approval token, when an `ask` policy raised this. The replay sends
+    // it back; held here only (HELD_SECRETS).
+    approval_token: approvalToken || "",
     // The requester's Cognito tokens, held for the replay.
     //
     // A Slack click has no browser session, so without these the replay runs
@@ -170,6 +177,12 @@ function hitlFor(rec) {
     status: rec.status,
     approver: rec.approver,
     approval_id: rec.approval_id,
+    // The exact call that was decided on: the agent repeats this one, rather than
+    // planning the turn again.
+    action: rec.action || "",
+    arguments: rec.arguments || {},
+    // Only an approval releases the token.
+    approval_token: rec.status === "approved" ? rec.approval_token : "",
   };
 }
 
@@ -193,7 +206,7 @@ function setResult(id, text, outcome) {
  * They are server-side state and must never leave it: the list endpoint hands
  * every pending record to every signed-in clinician, so returning the record
  * as-is gave any of them another clinician's access and ID tokens. */
-const HELD_SECRETS = ["bearer", "id_token", "reva_token"];
+const HELD_SECRETS = ["bearer", "id_token", "reva_token", "approval_token"];
 function publicView(rec) {
   if (!rec) return rec;
   const out = { ...rec };

@@ -577,6 +577,135 @@ function AgentSteps({ steps, open, onShowSource }) {
   );
 }
 
+// ── In-app approvals ────────────────────────────────────────────────────────
+// A call that needs a person's yes. Shown in the requester's chat and, for every
+// signed-in clinician, on the Tasks page. Both buttons post to the same endpoint
+// Slack uses, and the server then repeats exactly the call shown here.
+const HS_APPROVAL_ERRORS = {
+  self_approval: "You asked for this, so another clinician has to approve it.",
+  already_decided: "Somebody has already decided this.",
+  expired: "This request expired before it was decided.",
+  not_found: "This request is no longer open.",
+};
+const HS_APPROVAL_STATUS = { approved: "Approved", rejected: "Rejected", expired: "Expired" };
+const HS_ARG_LABELS = { mrn: "MRN", order_id: "Order" };
+const hsActionLabel = (a) => {
+  const s = String(a || "action").replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const hsBtn = (primary) => ({
+  padding: "6px 14px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer",
+  border: "1px solid " + (primary ? "#34728c" : "#c3cddb"),
+  background: primary ? "#34728c" : "#fff", color: primary ? "#fff" : "#26364d",
+});
+
+// For background checks only. hsApi.get answers a 401 by going to the sign-in
+// page; a check that fires during Sign out would cut off the redirect that ends
+// the Cognito session, and the next clinician would be signed in as the last one.
+const hsPoll = (path) => fetch("/healthsphere/api/approvals" + path, { credentials: "same-origin" })
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("the app answered " + r.status))));
+
+// What came of a decision, once the call has been repeated. "Approved" alone reads as
+// done, but Reva can still refuse an approved call.
+function hsApprovalOutcome(rec) {
+  if (!rec.replay_done) return { text: "Waiting for the result\u2026", bad: false };
+  const o = rec.replay_outcome;
+  if (o && o.denied) return { text: "Refused by policy. This was not carried out.", bad: true };
+  return { text: rec.result || "The app got no result for this action.", bad: !o || !!o.fault || !rec.result };
+}
+
+// showOutcome: for Tasks. In the chat, the next message already says what came of it.
+function ApprovalCard({ id, initial, onDecided, showOutcome }) {
+  const [rec, setRec] = useState(initial || null);
+  const [sending, setSending] = useState("");
+  const [error, setError] = useState("");
+  const status = rec ? rec.status : "pending";
+  const decided = status === "approved" || status === "rejected";
+  // A decision is recorded before the call has been repeated, so keep checking until it has.
+  const settling = !!showOutcome && decided && !rec.replay_done;
+  useEffect(() => {
+    if (status !== "pending" && !settling) return;
+    let stop = false, timer;
+    const load = () => hsPoll("/" + id)
+      .then((r) => { if (!stop) { setRec(r); timer = setTimeout(load, 4000); } })
+      .catch((e) => { if (!stop) setError("Couldn't load this request: " + e.message); });
+    load();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [id, status, settling]);
+
+  const decide = async (verdict) => {
+    setSending(verdict); setError("");
+    try {
+      // The answer comes back once the call has been repeated, not just recorded.
+      setRec(await hsApi.post("/healthsphere/api/approvals/" + id + "/decide", { verdict }, { timeoutMs: 180000 }));
+      if (onDecided) onDecided();
+    } catch (e) {
+      setError(HS_APPROVAL_ERRORS[e.code] || HS_APPROVAL_ERRORS[e.message] || e.message);
+    } finally { setSending(""); }
+  };
+
+  const args = rec ? Object.entries(rec.arguments || {}) : [];
+  const outcome = showOutcome && decided ? hsApprovalOutcome(rec) : null;
+  return (
+    <div className="hs-approval" data-approval={id}
+         style={{ marginTop: 8, padding: 12, border: "1px solid #d8e0ea", borderRadius: 8, background: "#fff", color: "#26364d" }}>
+      <div style={{ fontWeight: 600 }}>{rec ? hsActionLabel(rec.action) : "Loading request\u2026"}</div>
+      {rec && <div style={{ fontSize: 13, margin: "6px 0", lineHeight: 1.5 }}>
+        {args.map(([k, v]) => <div key={k}>{HS_ARG_LABELS[k] || hsActionLabel(k)}: <b>{String(v)}</b></div>)}
+        <div>Requested by {rec.requester_name}</div>
+        {rec.prompt && <div style={{ color: "#5b6b82" }}>{"\u201c" + rec.prompt + "\u201d"}</div>}
+      </div>}
+      {rec && status === "pending" &&
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" style={hsBtn(true)} disabled={!!sending} onClick={() => decide("approve")}>
+            {sending === "approve" ? "Approving\u2026" : "Approve"}</button>
+          <button type="button" style={hsBtn(false)} disabled={!!sending} onClick={() => decide("reject")}>
+            {sending === "reject" ? "Rejecting\u2026" : "Reject"}</button>
+        </div>}
+      {rec && status !== "pending" &&
+        <div style={{ fontSize: 13, fontWeight: 600 }}>
+          {HS_APPROVAL_STATUS[status] || status}{rec.approver_display ? " by " + rec.approver_display : ""}</div>}
+      {outcome &&
+        <div role="status" style={{ fontSize: 13, marginTop: 4, color: outcome.bad ? "#a3341f" : "#26364d" }}>{outcome.text}</div>}
+      {error && <div role="alert" style={{ fontSize: 13, color: "#a3341f", marginTop: 6 }}>{error}</div>}
+    </div>
+  );
+}
+
+// Every request waiting for a decision, refreshed while the page is visible.
+function usePendingApprovals(enabled) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    if (!enabled) return;
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      hsPoll("").then(setList).catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [enabled]);
+  return list;
+}
+
+function ApprovalsPage({ pending }) {
+  // Cards decided here stay on the page, so the outcome can be read.
+  const [seen, setSeen] = useState([]);
+  useEffect(() => {
+    setSeen((old) => pending.filter((r) => !old.some((o) => o.approval_id === r.approval_id)).concat(old));
+  }, [pending]);
+  return (
+    <div>
+      <div className="page-h"><h1>Tasks</h1><span className="sub">Requests waiting for a clinician's approval</span></div>
+      {seen.length === 0 &&
+        <div className="panel" style={{ padding: 40, color: "#5b6b82" }}>Nothing is waiting for approval.</div>}
+      <div style={{ maxWidth: 560 }}>
+        {seen.map((r) => <ApprovalCard key={r.approval_id} id={r.approval_id} initial={r} showOutcome />)}
+      </div>
+    </div>
+  );
+}
+
 function Assistant({ context, user, onClose, onCheckIdentity, onShowSource, onResizeStart, onResizeReset }) {
   const [messages, setMessages] = useState([]);
   // Prompts submitted this session, normalised. Retires their chips.
@@ -719,14 +848,15 @@ function Assistant({ context, user, onClose, onCheckIdentity, onShowSource, onRe
       if (stale()) return;
       tries += 1;
       try {
-        const rec = await hsApi.get("/healthsphere/api/approvals/" + id);
+        const rec = await hsPoll("/" + id);
         if (stale()) return;
-        // An approval is decided before the action has actually run. Keep
+        // A decision is recorded before the call has been repeated. Keep
         // waiting until the replay reports back, or the clinician sees
-        // "approved" with nothing to show for it.
-        const settling = rec.status === "approved" && !rec.replay_done;
+        // "approved" with nothing to show for it, or a rejection without
+        // Reva's refusal.
+        const settling = (rec.status === "approved" || rec.status === "rejected") && !rec.replay_done;
         if (rec.status === "pending" || settling) {
-          if (tries < 150) return setTimeout(tick, 2000); // ~5 minutes
+          if (tries < 930) return setTimeout(tick, 2000); // just past the request's own 30 minutes
           return setMessages((m) => m.concat({ role: "assistant",
             text: "Still waiting on a second clinician. This request stays open — you can check back shortly." }));
         }
@@ -744,7 +874,7 @@ function Assistant({ context, user, onClose, onCheckIdentity, onShowSource, onRe
             text: "Approved" + who + ". " + (rec.result || "The action has been carried out.") }));
         } else if (rec.status === "rejected") {
           setMessages((m) => m.concat({ role: "assistant", ...outcome,
-            text: "Not approved" + who + ". The order has not been placed." }));
+            text: "Not approved" + who + ". " + hsActionLabel(rec.action) + " was not carried out." }));
         } else {
           setMessages((m) => m.concat({ role: "assistant",
             text: "This request expired before anyone could review it. Please raise it again if it is still needed." }));
@@ -830,6 +960,7 @@ function Assistant({ context, user, onClose, onCheckIdentity, onShowSource, onRe
               <span className="msg-fault-label">{HS_FAULT_LABELS[m.fault] || "Authorization incomplete"}</span>}
             {m.denied && explain && <DenyWhy deny={m.deny} email={email} prompt={m.prompt} />}
             <div style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
+            {m.pending && <ApprovalCard id={m.pending} />}
             {m.role === "assistant" && m.steps && m.steps.length > 0 &&
               <AgentSteps steps={m.steps} open={m.denied} onShowSource={onShowSource} />}
             {revaRequired && !m.denied && (m.fault === "token" || m.fault === "error" || m.revaRequired) &&
@@ -962,6 +1093,7 @@ function App() {
   // needs no handling here: hsApi.get already sends a 401 to the sign-in page.
   const userRef = useRef(null);
   userRef.current = user;
+  const pendingApprovals = usePendingApprovals(!!user);
   const checkIdentity = async () => {
     let fresh;
     try { fresh = await hsApi.get("/healthsphere/api/me"); }
@@ -987,10 +1119,13 @@ function App() {
   }
 
   let content;
+  const approvalsTab = (NAV.find((n) => n.label === "Tasks") || {}).id;
   if (tab === "patients") {
     content = open
       ? <Chart patient={open} onBack={() => { setOpen(null); setLabFocus(null); }} labFocus={labFocus} />
       : <Census key={user.email} onOpen={(p) => { setLabFocus(null); setOpen(p); }} />;
+  } else if (tab === approvalsTab) {
+    content = <ApprovalsPage pending={pendingApprovals} />;
   } else {
     const label = NAV.find((n) => n.id === tab).label;
     content = <div><div className="page-h"><h1>{label}</h1><span className="sub">Coming in a later phase</span></div><div className="panel" style={{ padding: 40, color: "#5b6b82" }}>This area is part of a later build phase.</div></div>;
@@ -1009,7 +1144,16 @@ function App() {
               onRevaDisconnected={(s) => { setRevaAutoTried(true); setReva(s); }} />
       <div className="body" style={{ gridTemplateColumns: cols }}>
         <Nav active={tab} onNav={(id) => { setTab(id); setOpen(null); setLabFocus(null); }} />
-        <main className="main">{content}</main>
+        <main className="main">
+          {approvalsTab && tab !== approvalsTab && pendingApprovals.length > 0 &&
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, padding: "10px 14px",
+                                        border: "1px solid #e2c27a", borderRadius: 8, background: "#fdf6e3", color: "#5c4310", fontSize: 14 }}>
+              <span>{pendingApprovals.length === 1 ? "1 request is waiting for approval."
+                : pendingApprovals.length + " requests are waiting for approval."}</span>
+              <button type="button" style={hsBtn(false)} onClick={() => setTab(approvalsTab)}>Review</button>
+            </div>}
+          {content}
+        </main>
         {assistantOpen && <Assistant context={context} user={user} onCheckIdentity={checkIdentity}
                                      onClose={() => setAssistantOpen(false)}
                                      onResizeStart={startAssistantResize}

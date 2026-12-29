@@ -191,6 +191,8 @@ router.post("/api/agent/ask", apiGuard, revaToken.requireRevaToken, async (req, 
       prompt: fullPrompt,
       patientRef: patientId || (result.pending.arguments || {}).mrn || "",
       displayMessage: result.pending.display_message,
+      approvalToken: result.pending.approval_token,
+      approvalExpiresAt: result.pending.approval_expires_at,
       // Held so the replay runs as the requesting clinician. A Slack click has
       // no session of its own.
       bearer: req.session.hsTokens && req.session.hsTokens.accessToken,
@@ -338,7 +340,6 @@ router.post("/api/approvals/:id/decide", apiGuard, async (req, res) => {
     bearer: req.session.hsTokens && req.session.hsTokens.accessToken,
     idToken: req.session.hsTokens && req.session.hsTokens.idToken,
     revaToken: revaToken.sessionToken(req),
-    user: u,
   });
   if (!out.ok) return res.status(out.code || 400).json({ error: out.error });
   res.json(approvals.publicView(out.rec));

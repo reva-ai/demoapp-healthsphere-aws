@@ -475,6 +475,8 @@ def invoke_agent(arn: str, prompt: str, session_id: str,
             # approval record cannot resume.
             "session_id": session_id,
             "prompt": data.get("prompt") or "",
+            "approval_token": data.get("approval_token") or "",
+            "approval_expires_at": data.get("approval_expires_at") or "",
         })
         logger.info("sub-agent raised a pending approval: %s", data.get("action"))
 

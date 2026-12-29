@@ -190,6 +190,8 @@ function parseResult(raw, tid, sessionId) {
         requester: data.requester,
         prompt: data.prompt,
         display_message: data.display_message,
+        approval_token: data.approval_token || "",
+        approval_expires_at: data.approval_expires_at || "",
         session_id: sessionId,
         thread_id: sessionId,
       },

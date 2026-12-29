@@ -197,6 +197,66 @@ def _leaf_exceptions(exc: Exception):
         yield from _leaf_exceptions(e)
 
 
+class GatewayApproval(Exception):
+    """An `ask` policy answered: nothing ran, a person has to approve first.
+
+    Carries Reva's approval token, which the replay of this SAME call sends back
+    as X-Reva-Approval-Token. The token is a credential: never logged, never
+    part of a message.
+    """
+
+    def __init__(self, token: str, reason: str = "", expires_at: str = ""):
+        super().__init__(reason or "approval required")
+        self.token = token
+        self.reason = reason
+        self.expires_at = expires_at
+
+
+def _approval_from_leaf(leaf):
+    """GatewayApproval when this httpx-shaped error is an ask refusal, else None.
+
+    The interceptor puts the token in the JSON-RPC error body
+    (error.data.approval_token) and in the X-Reva-Approval-Token response
+    header; either is enough.
+    """
+    resp = getattr(leaf, "response", None)
+    if getattr(resp, "status_code", None) != 403:
+        return None
+    try:
+        data = (json.loads(resp.text).get("error") or {}).get("data") or {}
+    except Exception:  # noqa: BLE001 - unread body, or not the interceptor's JSON
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    headers = getattr(resp, "headers", None) or {}
+    token = str(data.get("approval_token") or headers.get("x-reva-approval-token") or "").strip()
+    if not token:
+        return None
+    return GatewayApproval(
+        token,
+        str(data.get("ask_reason") or headers.get("x-reva-approval-message") or "").strip(),
+        str(data.get("expires_at") or "").strip())
+
+
+def _gateway_http_client(headers=None, timeout=None, auth=None):
+    """The MCP client's httpx client, reading a 403's body before it raises.
+
+    The MCP client streams its POST and calls raise_for_status() before reading
+    anything, then closes the stream, so an ask refusal's approval token could
+    no longer be read afterwards and the agent saw only "403".
+    """
+    import httpx  # noqa: PLC0415
+
+    async def read_refusal(response):
+        if response.status_code == 403:
+            await response.aread()
+
+    return httpx.AsyncClient(
+        follow_redirects=True, headers=headers, auth=auth,
+        timeout=timeout or httpx.Timeout(30.0, read=300.0),
+        event_hooks={"response": [read_refusal]})
+
+
 def _reclassify_gateway_error(exc: Exception):
     """A 403 from the interceptor is a POLICY decision, not a transport
     failure, and must not read as one — the same distinction
@@ -215,6 +275,9 @@ def _reclassify_gateway_error(exc: Exception):
     for an unrecognised exception type.
     """
     for leaf in _leaf_exceptions(exc):
+        ask = _approval_from_leaf(leaf)
+        if ask is not None:
+            return ask
         status = getattr(getattr(leaf, "response", None), "status_code", None)
         detail = ""
         if status == 403:
@@ -282,6 +345,7 @@ async def _call_mcp_tool(tool_name: str, arguments: dict, role: str = ""):
     wire_name = tool_name
     headers = {}
     meta = None
+    client_kw = {}
     if tid and tid != "unknown":
         headers["X-Reva-Thread-Id"] = tid
 
@@ -294,16 +358,22 @@ async def _call_mcp_tool(tool_name: str, arguments: dict, role: str = ""):
         # The approval outcome, for the reject and separation-of-duties forbids.
         # Through the gateway only the arguments and _meta become policy context,
         # so without this a rejected action looks like an ordinary one.
-        if tool_name in entities.REQUIRES_APPROVAL_TOOLS:
-            meta = {k: v for k, v in reva._hitl_context(st.get("hitl")).items()
+        # On the call the verdict belongs to and no other: the approval token
+        # covers that one request.
+        verdict = st.get("hitl") if isinstance(st.get("hitl"), dict) else {}
+        if not verdict.get("action") or verdict["action"] == tool_name:
+            meta = {k: v for k, v in reva._hitl_context(verdict).items()
                     if not k.endswith("hitl_approval_id")} or None
+            if verdict.get("status") == "approved" and verdict.get("approval_token"):
+                headers["X-Reva-Approval-Token"] = verdict["approval_token"]
+        client_kw["httpx_client_factory"] = _gateway_http_client
 
     headers = headers or None
 
     # No TypeError retry: mcp >= 1.19 (pyproject) takes headers, and a retry
     # would only hide a real signature change by dropping the header.
     try:
-        async with streamablehttp_client(url, headers=headers) as (read, write, _):
+        async with streamablehttp_client(url, headers=headers, **client_kw) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 # No fallback without meta: that would run a rejected action.
@@ -445,6 +515,73 @@ def _warn_requalify_failed() -> None:
         "longer returns a live dict. PDP evaluations are unaffected (they use "
         "the qualified id); only policies reading context.history.resource.id "
         "are. Needs an SDK fix: record_mcp_hop should take resource_id.")
+
+
+def _replay_text(result) -> str:
+    """A replayed call's answer as plain text: the MCP content, with the tool
+    Lambda's {"statusCode", "body"} envelope unwrapped. No model rewrites it, so
+    what this returns is what the clinician reads."""
+    content = getattr(result, "content", None)
+    raw = "".join(getattr(c, "text", "") or "" for c in content) \
+        if isinstance(content, list) else ""
+    raw = raw or _text(result)
+    try:
+        envelope = json.loads(raw)
+    except ValueError:
+        return raw.strip()
+    if isinstance(envelope, dict) and "body" in envelope:
+        body = envelope["body"]
+        try:
+            body = json.loads(body)      # the Lambda JSON-encodes plain text too
+        except (TypeError, ValueError):
+            pass
+        raw = body if isinstance(body, str) else json.dumps(body)
+    return raw.strip()
+
+
+def can_replay(role: str, tool_name: str) -> bool:
+    """Whether THIS runtime can repeat a decided call by itself. Only through the
+    gateway (elsewhere _call_mcp_tool makes no authorization check), and only for
+    its own tool (a sub-agent's call has to be made by that sub-agent)."""
+    return bool(HS_GATEWAY_URL) and tool_name in {s[0] for s in _spec_for(role)}
+
+
+async def replay_decided(role: str, tool_name: str, arguments: dict) -> str:
+    """Repeat the ONE call a person just decided on, with the same arguments.
+
+    Not a re-run of the conversation: that plans the turn again, places a new
+    order and asks to sign that one, which the approval does not cover.
+
+    Approved, the call carries Reva's approval token. Rejected, it carries the
+    verdict and no token, so the refusal is Reva's own decision in the log; the
+    `ask` that stopped the call the first time still stops it without a token.
+    """
+    from common.request_state import ctx  # noqa: PLC0415
+
+    approved = (ctx().get("hitl") or {}).get("status") == "approved"
+    rid = entities.mcp_tool(tool_name)
+    arguments = dict(arguments or {})
+    step = activity.start("tool", entities.ID_BY_ROLE[role], rid, activity.args_text(arguments))
+    failed = True
+    try:
+        text = _replay_text(await _call_mcp_tool(tool_name, arguments, role=role))
+        reva.mark_answered()
+        failed = False
+    except GatewayApproval:
+        text = ("The approval was no longer valid, so nothing was carried out. "
+                "Please raise the request again." if approved else
+                "This action was not approved, so it was not carried out.")
+    except reva.PolicyDenied as d:
+        text = reva.deny_message(str(d), action=tool_name, resource=rid)
+        failed = False
+    except reva.PdpUnavailable as e:
+        text = reva.unavailable_message(str(e), action=tool_name, timed_out=reva.timed_out(e))
+    except Exception as e:  # noqa: BLE001
+        text = _explain(e, tool_name)
+    activity.settle(step, text, rid)
+    if failed:
+        step["outcome"] = "error"
+    return text
 
 
 def mcp_tools_for(role: str):
@@ -603,6 +740,23 @@ def mcp_tools_for(role: str):
                     call_args = dict(kwargs)
                     try:
                         result = await _call_mcp_tool(tool_name, call_args, role=role)
+                    except GatewayApproval as a:
+                        # An `ask` policy: nothing ran. Raised through the same
+                        # writer as the gate above, with the token its replay needs.
+                        msg = ("This action needs a clinician to approve it "
+                               "before it can be carried out.")
+                        reva.set_pending({
+                            "tool": tool_name,
+                            "arguments": call_args,
+                            "display_message": msg,
+                            "requester": st.get("principal", "unknown"),
+                            "session_id": st.get("session_id", "unknown"),
+                            "prompt": st.get("trace_prompt") or st.get("prompt", ""),
+                            "approval_token": a.token,
+                            "approval_expires_at": a.expires_at,
+                        })
+                        reva.close_exchange(ex, msg)
+                        return msg
                     # These two mirror the SDK/protected branch's own
                     # PolicyDenied/PdpUnavailable handling further down this
                     # file — only reachable when HS_GATEWAY_URL is set and
