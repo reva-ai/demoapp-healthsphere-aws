@@ -68,7 +68,23 @@ HS_SUPERVISOR_ARN=
 # browser-mode runtime refuses every hop from an app that sends no token.
 REVA_TOKEN_SOURCE=browser
 
-# ═══ Cognito — sign-in ══════════════════════════════════════════════════════
+# ═══ Sign-in: which identity provider ═══════════════════════════════════════
+# cognito (default) or entra. The gateway has to accept the same one, so change
+# the stack's IdentityProvider and run connect-stack.sh, which writes this value.
+HS_IDP=cognito
+
+# ═══ Microsoft Entra ID, only when HS_IDP=entra ═════════════════════════════
+# connect-stack.sh writes these too. How to create the two Entra apps:
+# healthsphere/quickstart/ENTRA.md. COGNITO_REDIRECT_URI below is used as well.
+#   ENTRA_CLIENT_ID     the app people sign in with (public client, no secret)
+#   ENTRA_API_APP_ID    the app that stands for the gateway
+#   ENTRA_LOGIN_DOMAIN  domain of your users' sign-in names, fills in the name
+ENTRA_TENANT_ID=
+ENTRA_CLIENT_ID=
+ENTRA_API_APP_ID=
+ENTRA_LOGIN_DOMAIN=
+
+# ═══ Cognito ════════════════════════════════════════════════════════════════
 # All five values are written by healthsphere/quickstart/connect-stack.sh from
 # the stack's outputs (the Cognito pool the stack created).
 #
@@ -100,6 +116,9 @@ SLACK_APPROVALS_CHANNEL=
 # without a mapping every approver is unattributable and every decision is
 # refused. Empty in a deployment where the two directories are the same.
 # Example: SLACK_APPROVER_MAP="you@yourcompany.com=emma.davis@healthsphere.com,colleague@yourcompany.com=sarah.johnson@healthsphere.com"
+# With HS_IDP=entra, add each clinician's Entra object id after a colon. Without
+# it the approver can't be identified to Reva, so the decision is refused.
+# Example: SLACK_APPROVER_MAP="you@yourcompany.com=emma.davis@healthsphere.com:11111111-2222-3333-4444-555555555555"
 SLACK_APPROVER_MAP=
 
 # Forbid self-approval. Off for a demo so one person can drive both halves;

@@ -47,6 +47,18 @@
         },
         {
           "Label": {
+            "default": "Sign-in"
+          },
+          "Parameters": [
+            "IdentityProvider",
+            "EntraTenantId",
+            "EntraApiAppId",
+            "EntraWebAppId",
+            "EntraLoginDomain"
+          ]
+        },
+        {
+          "Label": {
             "default": "Identity and policy mapping"
           },
           "Parameters": [
@@ -208,7 +220,44 @@
       "Type": "String",
       "Default": "sub",
       "MinLength": 1,
-      "Description": "JWT claim that identifies the user (the principal)."
+      "Description": "JWT claim that identifies the user (the principal). With IdentityProvider entra, sub means oid: Entra's sub is different for every application, so Reva would not recognise the user."
+    },
+    "IdentityProvider": {
+      "Type": "String",
+      "Default": "cognito",
+      "AllowedValues": [
+        "cognito",
+        "entra"
+      ],
+      "Description": "Where people sign in. cognito: the user pool this stack creates. entra: Microsoft Entra ID, which needs EntraTenantId, EntraApiAppId and EntraWebAppId. The stack still creates the Cognito pool, but nobody signs in with it. Setup: quickstart/ENTRA.md."
+    },
+    "EntraTenantId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+      "ConstraintDescription": "Empty, or a directory (tenant) id such as 11111111-2222-3333-4444-555555555555",
+      "Description": "Only for IdentityProvider entra. Your Entra directory (tenant) id."
+    },
+    "EntraApiAppId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+      "ConstraintDescription": "Empty, or an application (client) id such as 11111111-2222-3333-4444-555555555555",
+      "Description": "Only for IdentityProvider entra. Application (client) id of the Entra app that stands for the gateway. The gateway accepts only tokens issued for it."
+    },
+    "EntraWebAppId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+      "ConstraintDescription": "Empty, or an application (client) id such as 11111111-2222-3333-4444-555555555555",
+      "Description": "Only for IdentityProvider entra. Application (client) id of the Entra app people sign in with. connect-stack.sh writes it to the app's .config."
+    },
+    "EntraLoginDomain": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9.-]+$",
+      "ConstraintDescription": "Empty, or a domain such as contoso.onmicrosoft.com",
+      "Description": "Only for IdentityProvider entra, optional. Domain of your users' Entra sign-in names, for example contoso.onmicrosoft.com. The app uses it to fill in the name on Microsoft's page."
     },
     "TargetsJson": {
       "Type": "String",
@@ -602,6 +651,48 @@
               "Ref": "CreateToolsTarget"
             },
             "true"
+          ]
+        }
+      ]
+    },
+    "UseEntra": {
+      "Fn::Equals": [
+        {
+          "Ref": "IdentityProvider"
+        },
+        "entra"
+      ]
+    },
+    "UseEntraObjectId": {
+      "Fn::And": [
+        {
+          "Condition": "UseEntra"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "UserClaim"
+            },
+            "sub"
+          ]
+        }
+      ]
+    },
+    "HasEntraLoginDomain": {
+      "Fn::And": [
+        {
+          "Condition": "UseEntra"
+        },
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "EntraLoginDomain"
+                },
+                ""
+              ]
+            }
           ]
         }
       ]
@@ -1018,7 +1109,13 @@
               "Ref": "TokenSecretKey"
             },
             "REVA_USER_CLAIM": {
-              "Ref": "UserClaim"
+              "Fn::If": [
+                "UseEntraObjectId",
+                "oid",
+                {
+                  "Ref": "UserClaim"
+                }
+              ]
             },
             "REVA_TARGETS": {
               "Ref": "TargetsJson"
@@ -2432,7 +2529,7 @@
           }
         },
         "Code": {
-          "ZipFile": "import json, time, urllib.request\n\n\ndef _cfn_send(event, context, status, data=None, physical_resource_id=None, reason=None):\n    body = json.dumps({\n        \"Status\": status,\n        \"Reason\": reason or (\"See CloudWatch Log Stream: \" + context.log_stream_name),\n        \"PhysicalResourceId\": physical_resource_id or context.log_stream_name,\n        \"StackId\": event[\"StackId\"],\n        \"RequestId\": event[\"RequestId\"],\n        \"LogicalResourceId\": event[\"LogicalResourceId\"],\n        \"NoEcho\": False,\n        \"Data\": data or {},\n    }).encode(\"utf-8\")\n    req = urllib.request.Request(event[\"ResponseURL\"], data=body, method=\"PUT\",\n                                  headers={\"Content-Type\": \"\", \"Content-Length\": str(len(body))})\n    urllib.request.urlopen(req, timeout=30)\n\n\nEXISTING_PREFIX = \"existing:\"\n\n\ndef _gateway_kwargs(p):\n    # protocolType is deliberately NOT set: a gateway typed MCP cannot carry an\n    # AgentCore Runtime (HTTP / A2A) target, and an untyped one carries both.\n    return dict(\n        name=p[\"Name\"],\n        roleArn=p[\"RoleArn\"],\n        authorizerType=\"CUSTOM_JWT\",\n        authorizerConfiguration={\"customJWTAuthorizer\": {\n            \"discoveryUrl\": p[\"DiscoveryUrl\"],\n            \"allowedClients\": json.loads(p[\"AllowedClientsJson\"]),\n        }},\n        interceptorConfigurations=[{\n            \"interceptor\": {\"lambda\": {\"arn\": p[\"InterceptorArn\"]}},\n            \"interceptionPoints\": [\"REQUEST\", \"RESPONSE\"],\n            \"inputConfiguration\": {\"passRequestHeaders\": True},\n        }],\n    )\n\n\ndef _wait_ready(client, gw_id, deadline):\n    status = \"UNKNOWN\"\n    while time.time() < deadline:\n        resp = client.get_gateway(gatewayIdentifier=gw_id)\n        status = resp[\"status\"]\n        if status == \"READY\":\n            return resp\n        if status in (\"FAILED\", \"UPDATE_UNSUCCESSFUL\"):\n            raise RuntimeError(f\"Gateway {gw_id} ended in {status}: {resp.get('statusReasons')}\")\n        time.sleep(10)\n    raise RuntimeError(f\"Gateway {gw_id} still {status} after waiting; check it directly\")\n\n\ndef _targets(client, gw_id):\n    out, token = [], None\n    while True:\n        kw = {\"gatewayIdentifier\": gw_id, \"maxResults\": 50}\n        if token:\n            kw[\"nextToken\"] = token\n        r = client.list_gateway_targets(**kw)\n        out += r.get(\"items\") or []\n        token = r.get(\"nextToken\")\n        if not token:\n            return out\n\n\ndef _delete_gateway(client, gw_id, deadline):\n    # A gateway that still has targets cannot be deleted, and the setup script\n    # registers the agent runtimes as targets outside this stack: remove them first.\n    try:\n        while time.time() < deadline:\n            left = _targets(client, gw_id)\n            if not left:\n                break\n            for t in left:\n                if t.get(\"status\") != \"DELETING\":\n                    try:\n                        client.delete_gateway_target(gatewayIdentifier=gw_id, targetId=t[\"targetId\"])\n                    except client.exceptions.ResourceNotFoundException:\n                        pass\n            time.sleep(5)\n        client.delete_gateway(gatewayIdentifier=gw_id)\n    except client.exceptions.ResourceNotFoundException:\n        pass\n\n\ndef _client(boto3):\n    client = boto3.client(\"bedrock-agentcore-control\")\n    # The SDK bundled with the Lambda runtime can lag the service: older ones list protocolType\n    # as required on CreateGateway and UpdateGateway. This stack must not send it, because a gateway\n    # typed MCP cannot carry an AgentCore Runtime target and an untyped one can. Drop that client-side\n    # check only; the request itself is unchanged. A newer SDK that already treats it as optional makes\n    # this a no-op, and if the SDK's internals ever differ the original error simply comes back.\n    try:\n        for op in (\"CreateGateway\", \"UpdateGateway\"):\n            required = client.meta.service_model.operation_model(op).input_shape.required_members\n            if \"protocolType\" in required:\n                required.remove(\"protocolType\")\n    except Exception:\n        pass\n    return client\n\n\ndef handler(event, context):\n    import boto3\n    p = event[\"ResourceProperties\"]\n    rt = event[\"RequestType\"]\n    client = _client(boto3)\n    # Leave enough of the function's own timeout to still call back.\n    deadline = time.time() + max(context.get_remaining_time_in_millis() / 1000.0 - 30, 10)\n    existing_id = (p.get(\"ExistingGatewayId\") or \"\").strip()\n\n    try:\n        if rt == \"Delete\":\n            rid = event.get(\"PhysicalResourceId\", \"\")\n            # Attached to a gateway we did not create -- never delete it.\n            if rid and not rid.startswith(EXISTING_PREFIX) and not rid.startswith(\"gateway-create-failed\"):\n                _delete_gateway(client, rid, deadline)\n            return _cfn_send(event, context, \"SUCCESS\", {}, rid)\n\n        kwargs = _gateway_kwargs(p)\n        if existing_id:\n            # Attach mode: only ever update the gateway, never create or delete it;\n            # the physical id is tagged so Delete knows that.\n            client.update_gateway(gatewayIdentifier=existing_id, **kwargs)\n            gw_id = existing_id\n            physical_id = EXISTING_PREFIX + existing_id\n        elif rt == \"Create\":\n            created = client.create_gateway(**kwargs)\n            gw_id = created[\"gatewayId\"]\n            physical_id = gw_id\n        else:  # Update of a gateway this stack created\n            rid = event[\"PhysicalResourceId\"]\n            gw_id = rid[len(EXISTING_PREFIX):] if rid.startswith(EXISTING_PREFIX) else rid\n            client.update_gateway(gatewayIdentifier=gw_id, **kwargs)\n            physical_id = gw_id\n\n        final = _wait_ready(client, gw_id, deadline)\n        _cfn_send(event, context, \"SUCCESS\", {\n            \"GatewayArn\": final[\"gatewayArn\"],\n            \"GatewayId\": final[\"gatewayId\"],\n            \"GatewayUrl\": final[\"gatewayUrl\"],\n        }, physical_id)\n    except Exception as e:\n        rid = event.get(\"PhysicalResourceId\") or \"gateway-create-failed\"\n        _cfn_send(event, context, \"FAILED\", {\"Reason\": str(e)[:200]}, rid, reason=str(e)[:200])\n"
+          "ZipFile": "import json, time, urllib.request\n\n\ndef _cfn_send(event, context, status, data=None, physical_resource_id=None, reason=None):\n    body = json.dumps({\n        \"Status\": status,\n        \"Reason\": reason or (\"See CloudWatch Log Stream: \" + context.log_stream_name),\n        \"PhysicalResourceId\": physical_resource_id or context.log_stream_name,\n        \"StackId\": event[\"StackId\"],\n        \"RequestId\": event[\"RequestId\"],\n        \"LogicalResourceId\": event[\"LogicalResourceId\"],\n        \"NoEcho\": False,\n        \"Data\": data or {},\n    }).encode(\"utf-8\")\n    req = urllib.request.Request(event[\"ResponseURL\"], data=body, method=\"PUT\",\n                                  headers={\"Content-Type\": \"\", \"Content-Length\": str(len(body))})\n    urllib.request.urlopen(req, timeout=30)\n\n\nEXISTING_PREFIX = \"existing:\"\n\n\ndef _gateway_kwargs(p):\n    # protocolType is deliberately NOT set: a gateway typed MCP cannot carry an\n    # AgentCore Runtime (HTTP / A2A) target, and an untyped one carries both.\n    jwt = {\"discoveryUrl\": p[\"DiscoveryUrl\"]}\n    if p.get(\"AllowedAudience\"):\n        # Entra. allowedClients checks client_id, a claim Entra tokens do not have.\n        jwt[\"allowedAudience\"] = [p[\"AllowedAudience\"]]\n    else:\n        jwt[\"allowedClients\"] = json.loads(p[\"AllowedClientsJson\"])\n    return dict(\n        name=p[\"Name\"],\n        roleArn=p[\"RoleArn\"],\n        authorizerType=\"CUSTOM_JWT\",\n        authorizerConfiguration={\"customJWTAuthorizer\": jwt},\n        interceptorConfigurations=[{\n            \"interceptor\": {\"lambda\": {\"arn\": p[\"InterceptorArn\"]}},\n            \"interceptionPoints\": [\"REQUEST\", \"RESPONSE\"],\n            \"inputConfiguration\": {\"passRequestHeaders\": True},\n        }],\n    )\n\n\ndef _wait_ready(client, gw_id, deadline):\n    status = \"UNKNOWN\"\n    while time.time() < deadline:\n        resp = client.get_gateway(gatewayIdentifier=gw_id)\n        status = resp[\"status\"]\n        if status == \"READY\":\n            return resp\n        if status in (\"FAILED\", \"UPDATE_UNSUCCESSFUL\"):\n            raise RuntimeError(f\"Gateway {gw_id} ended in {status}: {resp.get('statusReasons')}\")\n        time.sleep(10)\n    raise RuntimeError(f\"Gateway {gw_id} still {status} after waiting; check it directly\")\n\n\ndef _targets(client, gw_id):\n    out, token = [], None\n    while True:\n        kw = {\"gatewayIdentifier\": gw_id, \"maxResults\": 50}\n        if token:\n            kw[\"nextToken\"] = token\n        r = client.list_gateway_targets(**kw)\n        out += r.get(\"items\") or []\n        token = r.get(\"nextToken\")\n        if not token:\n            return out\n\n\ndef _delete_gateway(client, gw_id, deadline):\n    # A gateway that still has targets cannot be deleted, and the setup script\n    # registers the agent runtimes as targets outside this stack: remove them first.\n    try:\n        while time.time() < deadline:\n            left = _targets(client, gw_id)\n            if not left:\n                break\n            for t in left:\n                if t.get(\"status\") != \"DELETING\":\n                    try:\n                        client.delete_gateway_target(gatewayIdentifier=gw_id, targetId=t[\"targetId\"])\n                    except client.exceptions.ResourceNotFoundException:\n                        pass\n            time.sleep(5)\n        client.delete_gateway(gatewayIdentifier=gw_id)\n    except client.exceptions.ResourceNotFoundException:\n        pass\n\n\ndef _client(boto3):\n    client = boto3.client(\"bedrock-agentcore-control\")\n    # The SDK bundled with the Lambda runtime can lag the service: older ones list protocolType\n    # as required on CreateGateway and UpdateGateway. This stack must not send it, because a gateway\n    # typed MCP cannot carry an AgentCore Runtime target and an untyped one can. Drop that client-side\n    # check only; the request itself is unchanged. A newer SDK that already treats it as optional makes\n    # this a no-op, and if the SDK's internals ever differ the original error simply comes back.\n    try:\n        for op in (\"CreateGateway\", \"UpdateGateway\"):\n            required = client.meta.service_model.operation_model(op).input_shape.required_members\n            if \"protocolType\" in required:\n                required.remove(\"protocolType\")\n    except Exception:\n        pass\n    return client\n\n\ndef handler(event, context):\n    import boto3\n    p = event[\"ResourceProperties\"]\n    rt = event[\"RequestType\"]\n    client = _client(boto3)\n    # Leave enough of the function's own timeout to still call back.\n    deadline = time.time() + max(context.get_remaining_time_in_millis() / 1000.0 - 30, 10)\n    existing_id = (p.get(\"ExistingGatewayId\") or \"\").strip()\n\n    try:\n        if rt == \"Delete\":\n            rid = event.get(\"PhysicalResourceId\", \"\")\n            # Attached to a gateway we did not create -- never delete it.\n            if rid and not rid.startswith(EXISTING_PREFIX) and not rid.startswith(\"gateway-create-failed\"):\n                _delete_gateway(client, rid, deadline)\n            return _cfn_send(event, context, \"SUCCESS\", {}, rid)\n\n        kwargs = _gateway_kwargs(p)\n        if existing_id:\n            # Attach mode: only ever update the gateway, never create or delete it;\n            # the physical id is tagged so Delete knows that.\n            client.update_gateway(gatewayIdentifier=existing_id, **kwargs)\n            gw_id = existing_id\n            physical_id = EXISTING_PREFIX + existing_id\n        elif rt == \"Create\":\n            created = client.create_gateway(**kwargs)\n            gw_id = created[\"gatewayId\"]\n            physical_id = gw_id\n        else:  # Update of a gateway this stack created\n            rid = event[\"PhysicalResourceId\"]\n            gw_id = rid[len(EXISTING_PREFIX):] if rid.startswith(EXISTING_PREFIX) else rid\n            client.update_gateway(gatewayIdentifier=gw_id, **kwargs)\n            physical_id = gw_id\n\n        final = _wait_ready(client, gw_id, deadline)\n        _cfn_send(event, context, \"SUCCESS\", {\n            \"GatewayArn\": final[\"gatewayArn\"],\n            \"GatewayId\": final[\"gatewayId\"],\n            \"GatewayUrl\": final[\"gatewayUrl\"],\n        }, physical_id)\n    except Exception as e:\n        rid = event.get(\"PhysicalResourceId\") or \"gateway-create-failed\"\n        _cfn_send(event, context, \"FAILED\", {\"Reason\": str(e)[:200]}, rid, reason=str(e)[:200])\n"
         },
         "Tags": [
           {
@@ -2514,10 +2611,37 @@
           ]
         },
         "DiscoveryUrl": {
-          "Fn::Sub": "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}/.well-known/openid-configuration"
+          "Fn::If": [
+            "UseEntra",
+            {
+              "Fn::Sub": "https://login.microsoftonline.com/${EntraTenantId}/v2.0/.well-known/openid-configuration"
+            },
+            {
+              "Fn::Sub": "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}/.well-known/openid-configuration"
+            }
+          ]
         },
         "AllowedClientsJson": {
-          "Fn::Sub": "[\"${CognitoAppClientHuman}\",\"${CognitoAppClientSupervisor}\",\"${CognitoAppClientRecords}\",\"${CognitoAppClientAdmissions}\"]"
+          "Fn::If": [
+            "UseEntra",
+            {
+              "Ref": "AWS::NoValue"
+            },
+            {
+              "Fn::Sub": "[\"${CognitoAppClientHuman}\",\"${CognitoAppClientSupervisor}\",\"${CognitoAppClientRecords}\",\"${CognitoAppClientAdmissions}\"]"
+            }
+          ]
+        },
+        "AllowedAudience": {
+          "Fn::If": [
+            "UseEntra",
+            {
+              "Ref": "EntraApiAppId"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
         },
         "InterceptorArn": {
           "Fn::GetAtt": [
@@ -3623,6 +3747,52 @@
       "Value": {
         "Ref": "ToolsFunction"
       }
+    },
+    "IdentityProviderInUse": {
+      "Description": "Where people sign in: cognito or entra. connect-stack.sh sets the app up to match.",
+      "Value": {
+        "Ref": "IdentityProvider"
+      }
+    },
+    "UserClaimInUse": {
+      "Description": "The JWT claim the interceptor uses to identify the user to Reva.",
+      "Value": {
+        "Fn::If": [
+          "UseEntraObjectId",
+          "oid",
+          {
+            "Ref": "UserClaim"
+          }
+        ]
+      }
+    },
+    "EntraTenantId": {
+      "Condition": "UseEntra",
+      "Description": "Entra directory (tenant) id.",
+      "Value": {
+        "Ref": "EntraTenantId"
+      }
+    },
+    "EntraApiAppId": {
+      "Condition": "UseEntra",
+      "Description": "Entra app the gateway accepts tokens for.",
+      "Value": {
+        "Ref": "EntraApiAppId"
+      }
+    },
+    "EntraWebAppId": {
+      "Condition": "UseEntra",
+      "Description": "Entra app people sign in with.",
+      "Value": {
+        "Ref": "EntraWebAppId"
+      }
+    },
+    "EntraLoginDomain": {
+      "Condition": "HasEntraLoginDomain",
+      "Description": "Domain of the users' Entra sign-in names.",
+      "Value": {
+        "Ref": "EntraLoginDomain"
+      }
     }
   },
   "Rules": {
@@ -3751,6 +3921,74 @@
             ]
           },
           "AssertDescription": "CreateCognito must also be true when CreateAgentCoreGateway is true -- the gateway's authorizer reads the pool's discovery URL and client ids."
+        }
+      ]
+    },
+    "EntraNeedsItsIds": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "IdentityProvider"
+          },
+          "entra"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "EntraTenantId"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "IdentityProvider is entra, so set EntraTenantId."
+        },
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "EntraApiAppId"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "IdentityProvider is entra, so set EntraApiAppId."
+        },
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "EntraWebAppId"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "IdentityProvider is entra, so set EntraWebAppId."
+        },
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "CreateAgentCoreGateway"
+              },
+              "true"
+            ]
+          },
+          "AssertDescription": "IdentityProvider entra needs CreateAgentCoreGateway true: that is what sets the gateway to accept Entra tokens. To use a gateway you already have, also give ExistingGatewayIdentifier."
         }
       ]
     }

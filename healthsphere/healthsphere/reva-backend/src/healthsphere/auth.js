@@ -1,10 +1,10 @@
-// Cognito OIDC (authorization-code + PKCE, public SPA client — no secret).
+// OIDC sign-in, Cognito or Microsoft Entra ID (authorization-code + PKCE, public client — no secret).
 const crypto = require("node:crypto");
 
 const cfg = {
   issuer: process.env.COGNITO_ISSUER || "",
-  domain: process.env.COGNITO_DOMAIN || "https://us-west-2g8lmqbqte.auth.us-west-2.amazoncognito.com",
-  clientId: process.env.COGNITO_CLIENT_ID || "5n0dsr1in8u8nl2ccodugei34k",
+  domain: process.env.COGNITO_DOMAIN || "",
+  clientId: process.env.COGNITO_CLIENT_ID || "",
   redirectUri: process.env.COGNITO_REDIRECT_URI || "",
   scopes: (process.env.COGNITO_SCOPES || "openid email").split(/\s+/),
   // Sign-out lands on the clinician picker, so the demo loops straight back to
@@ -17,6 +17,41 @@ const cfg = {
   postLogout: process.env.HS_POST_LOGOUT
     || "",
 };
+
+// HS_IDP picks the identity provider: cognito (default) or entra. Anything else
+// stops the app, because a typo would otherwise sign people in with the wrong one.
+const idp = String(process.env.HS_IDP || "cognito").trim().toLowerCase();
+if (idp !== "cognito" && idp !== "entra") throw new Error(`HS_IDP=${idp} is not one of: cognito, entra`);
+
+// Microsoft Entra ID, only with HS_IDP=entra:
+//   ENTRA_TENANT_ID     directory (tenant) id
+//   ENTRA_CLIENT_ID     the sign-in app, a public client (no secret, PKCE)
+//   ENTRA_API_APP_ID    the API app the gateway accepts as the token's audience
+//   ENTRA_LOGIN_DOMAIN  domain of the users' Entra sign-in names, for the picker
+const entra = idp === "entra" ? {
+  tenant: process.env.ENTRA_TENANT_ID || "",
+  api: process.env.ENTRA_API_APP_ID || "",
+  loginDomain: process.env.ENTRA_LOGIN_DOMAIN || "",
+} : null;
+const DEMO_DOMAIN = "healthsphere.com";
+const endpoints = {
+  authorize: `${cfg.domain}/oauth2/authorize`,
+  token: `${cfg.domain}/oauth2/token`,
+  jwks: `${cfg.issuer}/.well-known/jwks.json`,
+};
+if (entra) {
+  const missing = ["ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "ENTRA_API_APP_ID"].filter((k) => !process.env[k]);
+  if (missing.length) throw new Error(`HS_IDP=entra also needs ${missing.join(", ")}`);
+  const base = `https://login.microsoftonline.com/${entra.tenant}`;
+  cfg.issuer = `${base}/v2.0`;
+  cfg.clientId = process.env.ENTRA_CLIENT_ID || "";
+  // The API scope is what makes the access token one for the gateway. Without
+  // it Entra issues a Microsoft Graph token, which the gateway refuses.
+  cfg.scopes = ["openid", "profile", "email", `api://${entra.api}/access_as_user`];
+  endpoints.authorize = `${base}/oauth2/v2.0/authorize`;
+  endpoints.token = `${base}/oauth2/v2.0/token`;
+  endpoints.jwks = `${base}/discovery/v2.0/keys`;
+}
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -36,10 +71,17 @@ function authorizeUrl(state, challenge, loginHint) {
     response_type: "code", client_id: cfg.clientId, redirect_uri: cfg.redirectUri,
     scope: cfg.scopes.join(" "), state, code_challenge: challenge, code_challenge_method: "S256",
   });
-  if (loginHint) p.set("login_hint", loginHint);
-  return `${cfg.domain}/oauth2/authorize?${p.toString()}`;
+  if (loginHint) {
+    p.set("login_hint", entra && entra.loginDomain
+      ? `${String(loginHint).split("@")[0]}@${entra.loginDomain}` : loginHint);
+  }
+  return `${endpoints.authorize}?${p.toString()}`;
 }
 function logoutUrl() {
+  if (entra) {
+    return `https://login.microsoftonline.com/${entra.tenant}/oauth2/v2.0/logout?` +
+      new URLSearchParams({ post_logout_redirect_uri: cfg.postLogout }).toString();
+  }
   const p = new URLSearchParams({ client_id: cfg.clientId, logout_uri: cfg.postLogout });
   return `${cfg.domain}/logout?${p.toString()}`;
 }
@@ -48,7 +90,7 @@ async function exchangeCode(code, verifier) {
     grant_type: "authorization_code", client_id: cfg.clientId, code,
     redirect_uri: cfg.redirectUri, code_verifier: verifier, // PKCE — no client_secret
   });
-  const res = await fetch(`${cfg.domain}/oauth2/token`, {
+  const res = await fetch(endpoints.token, {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body,
   });
   if (!res.ok) throw new Error(`token exchange ${res.status}: ${await res.text()}`);
@@ -56,7 +98,7 @@ async function exchangeCode(code, verifier) {
 }
 async function verifyIdToken(idToken) {
   const jose = await import("jose"); // dynamic import — jose is ESM, reva-backend is CJS
-  const jwks = jose.createRemoteJWKSet(new URL(`${cfg.issuer}/.well-known/jwks.json`));
+  const jwks = jose.createRemoteJWKSet(new URL(endpoints.jwks));
   const { payload } = await jose.jwtVerify(idToken, jwks, { issuer: cfg.issuer, audience: cfg.clientId });
   return payload;
 }
@@ -71,6 +113,18 @@ function titleFromEmail(email) {
   return String(email).split("@")[0].split(/[._]/).map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
 }
 function userFromClaims(payload) {
+  if (entra) {
+    // oid, not sub: Entra's sub differs per application, so the gateway's token
+    // and this one would name two different people. App roles stand in for the
+    // Cognito groups, and the demo's data is keyed by @healthsphere.com.
+    const login = payload.preferred_username || payload.email || "";
+    const groups = payload.roles || [];
+    return {
+      sub: payload.oid, email: login ? `${login.split("@")[0].toLowerCase()}@${DEMO_DOMAIN}` : "", groups,
+      name: payload.name || (login ? titleFromEmail(login) : "User"),
+      persona: personaFromGroups(groups),
+    };
+  }
   const groups = payload["cognito:groups"] || [];
   const email = payload.email || "";
   return {

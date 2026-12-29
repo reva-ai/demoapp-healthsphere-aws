@@ -10,7 +10,7 @@
 #   ./run.sh check        preflight the config without starting anything
 #
 # Reads `.config` (gitignored). Mirrors securebank/run.sh, with one important
-# difference: SecureBank runs its agents locally and only leaves the box for the
+# difference: some demos run their agents locally and only leaves the box for the
 # model. HealthSphere does NOT. The three LangGraph agents run as AgentCore
 # runtimes in AWS and the model is called by THEM, not by this app. So the only
 # process here is the Node app; everything it talks to is remote:
@@ -129,10 +129,20 @@ cmd_check() {
   fi
 
   log "── sign-in ──"
-  _need COGNITO_ISSUER        "token validation and the pool the app trusts"
-  _need COGNITO_CLIENT_ID     "the browser app client"
-  _need COGNITO_DOMAIN        "hosted UI + token exchange"
-  _need COGNITO_REDIRECT_URI  "must be registered as a callback on the app client"
+  case "${HS_IDP:-cognito}" in
+    cognito)
+      log "ok  HS_IDP: people sign in with Cognito"
+      _need COGNITO_ISSUER        "token validation and the pool the app trusts"
+      _need COGNITO_CLIENT_ID     "the browser app client"
+      _need COGNITO_DOMAIN        "hosted UI + token exchange" ;;
+    entra)
+      log "ok  HS_IDP: people sign in with Microsoft Entra ID"
+      _need ENTRA_TENANT_ID       "the directory your users are in"
+      _need ENTRA_CLIENT_ID       "the Entra app people sign in with"
+      _need ENTRA_API_APP_ID      "the Entra app the gateway accepts tokens for" ;;
+    *) warn "HS_IDP=${HS_IDP} is not one of: cognito entra"; fail=1 ;;
+  esac
+  _need COGNITO_REDIRECT_URI  "must be registered as a callback on the app people sign in with (Cognito or Entra)"
 
   log "── optional ──"
   [[ -n "${SLACK_BOT_TOKEN:-}"      ]] && log "ok  SLACK_BOT_TOKEN"      || log "--  SLACK_BOT_TOKEN unset (Slack approvals disabled; in-app queue still works)"

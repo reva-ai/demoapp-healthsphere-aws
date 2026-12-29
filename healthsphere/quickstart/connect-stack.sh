@@ -3,7 +3,7 @@
 # (cloudformation/reva-agentcore-quickstart.json).
 #
 #   1. reads the stack outputs
-#   2. writes the app's .config           (gateway route + Cognito sign-in)
+#   2. writes the app's .config           (gateway route + sign-in, Cognito or Entra)
 #   3. writes the agents' env profile     (HS_ENV=quickstart ./deploy.sh)
 #   4. with --deploy-interceptor: downloads the interceptor from the public Reva repository
 #      (github.com/reva-ai/reva-agentcore-gateway-authorization), zips handler.py and
@@ -28,7 +28,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR=""; AGENTS_DIR=""
 PUBLIC_URL="http://localhost:8500"
 DRY=0; REGISTER=0; LOCK=0; DEPLOY_TOOLS=0; TOOLS_FILE=""; DEPLOY_INTERCEPTOR=0; INTERCEPTOR_REF="main"
-HITL_PREFIX=""; MODEL_ID=""; AUTHZ_MODE="hybrid"
+HITL_PREFIX=""; MODEL_ID=""; AUTHZ_MODE="hybrid"; APPROVALS=""
 
 usage() {
   cat <<'EOF'
@@ -48,6 +48,11 @@ Usage: connect-stack.sh --stack NAME [options]
   --tools-file FILE     the tools code to upload                  default: tools/tools_lambda.py beside the app
   --hitl-prefix P       prefix for custom attribute names, only if your store declares them prefixed.
                         Default: none, the bare names mrn, hitl_status, hitl_approver, hitl_approval_id
+  --approvals WHO       who decides that signing an order needs approval. Use one, never both:
+                          app    the agent always asks, whatever your policies say
+                          reva   only a Reva policy with an "ask" does (see POLICIES.md)
+                        Default: app the first time, then whatever the agents' env file already says.
+                        Redeploy the agents after changing it
   --model-id ID         Bedrock inference profile id, if the default is not valid in this account
   --authz-mode M        sdk | evaluate | hybrid   (default hybrid)
   --register            add clinical-orders / records / admissions as gateway targets
@@ -70,6 +75,7 @@ while [ $# -gt 0 ]; do
     --agents-dir) AGENTS_DIR="${2:?}"; shift 2 ;;
     --hitl-prefix) HITL_PREFIX="${2:?}"; shift 2 ;;
     --model-id) MODEL_ID="${2:?}"; shift 2 ;;
+    --approvals) APPROVALS="${2:?}"; shift 2 ;;
     --authz-mode) AUTHZ_MODE="${2:?}"; shift 2 ;;
     --deploy-interceptor) DEPLOY_INTERCEPTOR=1; shift ;;
     --interceptor-ref) INTERCEPTOR_REF="${2:?}"; shift 2 ;;
@@ -85,6 +91,7 @@ done
 [ -n "$STACK" ] || { usage >&2; die "--stack is required"; }
 [ "$LOCK" = 0 ] || [ "$REGISTER" = 1 ] || die "--lock-runtimes needs --register"
 case "$AUTHZ_MODE" in sdk|evaluate|hybrid) ;; *) die "--authz-mode must be sdk, evaluate or hybrid" ;; esac
+case "$APPROVALS" in ""|app|reva) ;; *) die "--approvals must be app or reva" ;; esac
 if [ -z "$APP_DIR" ]; then
   for d in "$HERE" "$HERE/../../healthsphere/healthsphere" "$HERE/../../healthsphere"; do
     if [ -f "$d/run.sh" ]; then APP_DIR="$(cd "$d" && pwd)"; break; fi
@@ -158,7 +165,13 @@ done
 GATEWAY_ORIGIN="$(out AgentCoreGatewayUrl)"; GATEWAY_ORIGIN="${GATEWAY_ORIGIN%/}"; GATEWAY_ORIGIN="${GATEWAY_ORIGIN%/mcp}"
 PUBLIC_URL="${PUBLIC_URL%/}"
 echo "  gateway   $GATEWAY_ORIGIN"
-echo "  pool      $(out CognitoUserPoolId)   client $(out CognitoHumanAppClientId)"
+# A stack made before this setting existed has no such output, and it signs in with Cognito.
+IDP="$(out IdentityProviderInUse)"; IDP="${IDP:-cognito}"
+if [ "$IDP" = entra ]; then
+  echo "  sign-in   Microsoft Entra ID   tenant $(out EntraTenantId)   app $(out EntraWebAppId)"
+else
+  echo "  sign-in   Cognito   pool $(out CognitoUserPoolId)   client $(out CognitoHumanAppClientId)"
+fi
 
 # ── 2/3. config files ───────────────────────────────────────────────────────
 # Replace KEY=... in FILE, or append it. Keeps every other line (AWS keys, Slack, comments).
@@ -204,6 +217,11 @@ edit_file "$APP_DIR/.config" \
   COGNITO_DOMAIN "$(out CognitoDomainUrl)" \
   COGNITO_REDIRECT_URI "$PUBLIC_URL/healthsphere/auth/callback" \
   COGNITO_SCOPES '"openid email phone"' \
+  HS_IDP "$IDP" \
+  ENTRA_TENANT_ID "$(out EntraTenantId)" \
+  ENTRA_CLIENT_ID "$(out EntraWebAppId)" \
+  ENTRA_API_APP_ID "$(out EntraApiAppId)" \
+  ENTRA_LOGIN_DOMAIN "$(out EntraLoginDomain)" \
   HS_POST_LOGOUT "$PUBLIC_URL/healthsphere/signin" \
   PUBLIC_BASE_URL "$PUBLIC_URL" \
   APP_PUBLIC_URL "$PUBLIC_URL" \
@@ -212,6 +230,10 @@ edit_file "$APP_DIR/.config" \
 say "agents env profile"
 if [ -d "$AGENTS_DIR" ]; then
   # deploy.sh reads env/$HS_ENV.env.
+  # Without --approvals, keep the choice made earlier.
+  if [ -z "$APPROVALS" ] && ! grep -q '^HS_HITL_TOOLS=' "$AGENTS_DIR/env/quickstart.env" 2>/dev/null; then APPROVALS=app; fi
+  HITL=()
+  case "$APPROVALS" in app) HITL=(HS_HITL_TOOLS sign_order) ;; reva) HITL=(HS_HITL_TOOLS "") ;; esac
   edit_file "$AGENTS_DIR/env/quickstart.env" \
     AWS_REGION "$REGION" \
     USER_POOL_ID "$(out CognitoUserPoolId)" \
@@ -225,7 +247,7 @@ if [ -d "$AGENTS_DIR" ]; then
     HS_AUTHZ_MODE "$AUTHZ_MODE" \
     REVA_TOKEN_SOURCE browser \
     ENTITY_SUFFIX _new \
-    HS_HITL_TOOLS sign_order \
+    ${HITL[@]+"${HITL[@]}"} \
     HITL_ATTR_PREFIX "${HITL_PREFIX:-NONE}" \
     ${MODEL_ID:+HS_MODEL_ID "$MODEL_ID"}
 else
@@ -310,6 +332,12 @@ cat <<EOF
   2. Agents (once; needs Docker):   (cd $AGENTS_DIR && AWS_PROFILE_NAME=${AWS_PROFILE_NAME:-<profile>} HS_ENV=quickstart ./deploy.sh)
   3. Register them on the gateway:  $0 --stack $STACK --register
   4. Run the app:                   (cd $APP_DIR && ./run.sh check; ./run.sh start)
+EOF
+if [ "$IDP" = entra ]; then
+  echo "  5. Sign in at $PUBLIC_URL/healthsphere/signin with a Microsoft account that has a role on the web app (quickstart/ENTRA.md, step 3)"
+else
+  cat <<EOF
   5. Sign in at $PUBLIC_URL/healthsphere/signin as a user from the stack's secrets:
      aws secretsmanager get-secret-value --secret-id $(out CognitoTestUserSecretsPrefix)emma.davis@healthsphere.com --query SecretString --output text
 EOF
+fi
