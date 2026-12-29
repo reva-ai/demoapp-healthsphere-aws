@@ -329,7 +329,7 @@ const HS_OPENERS_BY_PERSONA = {
              shows: "A chart read for her own patient, Grace Whitmore. Lily is assigned MRN-1003 and MRN-1004.",
              expect: "Allowed. The latest vitals." } },
     { prompt: "Get me the patient record details for MRN-1001.",
-      tip: { kind: "Intent + context · Policy 3",
+      tip: { kind: "Patient assignment · Policy 3",
              shows: "The same kind of chart read, for a patient who is not on her assignment.",
              expect: "Denied by Policy 3." } },
     { prompt: "Place a lab order for a complete blood count for patient MRN-1004 and sign it.",
@@ -443,11 +443,12 @@ const HS_POLICIES = [
   { resource: "healthsphere-mcp_new/sign_order", hitl: "approved", prompt: /MRN-1003/i,
     name: "Separation of duties: Dr. Sarah Johnson may not approve orders for her brother",
     why: "Dr. Sarah Johnson approved this order, and the patient, Lucas Bennett (MRN-1003), is her brother. This policy refuses her approval of orders for her own family, even as his attending: another physician has to sign off." },
-  // On the Clinical Orders -> Records hop: the only hop with both the request's
-  // intent (computed for agent -> agent, not for tool calls) and the patient.
-  { resource: "records_agent_new", persona: "lily.armstrong@healthsphere.com",
+  // On the Records Agent's own tool calls: the call between the two agents
+  // doesn't carry the patient number.
+  ...["get_patient", "get_lab_results"].map((tool) => ({
+    resource: "healthsphere-mcp_new/" + tool, persona: "lily.armstrong@healthsphere.com",
     name: "Lily Armstrong reads charts only for her assigned patients",
-    why: "Lily Armstrong asked to read a patient's chart, and this patient is not on her assignment (she has MRN-1003 and MRN-1004). This policy lets the Clinical Orders Agent consult the Records Agent for a chart on her behalf only for her own patients." },
+    why: "Lily Armstrong asked to read a patient's chart, and this patient is not on her assignment (she has MRN-1003 and MRN-1004). This policy lets the Records Agent read a chart on her behalf only for her own patients." })),
 ];
 // Hops no forbid names. A refusal there came from a runtime guardrail.
 const HS_GUARDRAILS = [
