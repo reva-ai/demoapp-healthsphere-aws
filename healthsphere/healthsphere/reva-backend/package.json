@@ -4,7 +4,8 @@
   "description": "Reva HealthSphere Agentic \u2014 AWS AgentCore governance dashboard",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-agent": "^3.800.0",
