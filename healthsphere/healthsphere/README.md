@@ -22,7 +22,7 @@ The interceptor code is Reva's [`reva-agentcore-gateway-authorization`](https://
 ## How a turn flows
 
 ```
-browser ─▶ this app (/healthsphere, Cognito sign-in)
+browser ─▶ this app (/healthsphere, Cognito or Entra sign-in)
         ─▶ AgentCore Gateway (your stack's)  ◀─ interceptor Lambda asks Reva
              ├─ target clinical-orders ─▶ supervisor runtime
              │     ├─ gateway ─▶ records / admissions runtimes   (agent → agent, decided again)
@@ -31,7 +31,7 @@ browser ─▶ this app (/healthsphere, Cognito sign-in)
 ```
 
 - The app posts to `GATEWAY_URL/<SUPERVISOR_TARGET>/invocations` with the
-  clinician's Cognito access token (`GATEWAY_LIVE=true`). The runtimes' resource
+  clinician's own access token (`GATEWAY_LIVE=true`). The runtimes' resource
   policy admits only the gateway's role, so the app cannot call a runtime
   directly: keep `HS_SUPERVISOR_ARN` empty. `./run.sh check` refuses a set
   `HS_SUPERVISOR_ARN`.
@@ -40,8 +40,12 @@ browser ─▶ this app (/healthsphere, Cognito sign-in)
 - The Reva token pasted at sign-in travels with the turn (`reva_token` in the
   body and `X-Reva-Runtime-Token`), and the interceptor uses it for every hop of
   that session. Concurrent demos on different stores do not interfere.
-- HITL: `sign_order` waits for a second clinician (in the app, or on Slack when
-  configured). See `HITL-CONTRACT.md`.
+- Each agent also sends the token the interceptor gave it for this call, so Reva
+  knows which agent is calling, and for whom.
+- HITL: `sign_order` waits for approval, in the chat, on the Tasks page, or on
+  Slack when configured. The app asks for it, or a Reva `ask` policy does: see
+  `../quickstart/UPGRADING.md`. The approved call is then repeated exactly.
+  See `HITL-CONTRACT.md`.
 - The model is called by the runtimes, not by this app. `HS_LLM_PROVIDER` picks
   it (Bedrock by default; `azure-direct` for Azure OpenAI).
 
@@ -56,7 +60,7 @@ cp .config.example .config     # connect-stack.sh does this for you in the quick
 `./run.sh` also takes `stop`, `restart`, `status`, `logs` and `install`. Only the
 Node app runs on the box. To serve it on a public host, put it behind a reverse proxy
 and set `PUBLIC_BASE_URL`. `.config.example` documents every setting
-(gateway, Cognito, Slack, `REVA_TOKEN_SOURCE`, which must match how the agents
+(gateway, sign-in, Slack, `REVA_TOKEN_SOURCE`, which must match how the agents
 were deployed).
 
 ## Signing in: your Reva policy store, then a clinician
@@ -106,3 +110,5 @@ sign-in lands straight on step 2 ("Reva policy store connected ••••abcd 
 | Oliver Carter | Patient | OPD (Outpatient) |
 | Sophia Reynolds | Patient | OPD (Outpatient) |
 | Daniel Brooks | Patient | OPD (Outpatient) |
+
+`npm test` in `reva-backend` runs the app's tests, after `./run.sh install`.

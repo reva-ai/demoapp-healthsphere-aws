@@ -184,14 +184,8 @@ def _via_gateway(target_role: str, body_payload: dict, user_token: str,
     tid = body_payload.get("thread_id") or body_payload.get("threadId") or ""
     if tid and tid != "unknown":
         headers["X-Reva-Thread-Id"] = tid
-    # [ADAPTATION, CURRENTLY ALWAYS A NO-OP] Would forward the interceptor's
-    # OWN transaction token, if main.py's _gateway_txn_token_from_headers()
-    # ever found one — confirmed 23 Nov 2026 it never does (AgentCore does
-    # not deliver custom headers into a Gateway-invoked Runtime's own app
-    # code; see that function's docstring for the full story and the actual
-    # fix). The subject this would have carried is declared via X-HS-Caller
-    # instead, below. Left in place, dormant: a real fix on the AWS side
-    # would make this live again with no other code change.
+    # The interceptor's token for THIS agent (main.py,
+    # _gateway_txn_token_from_headers), so Reva judges the hop as this agent's.
     from common.request_state import ctx as _req_ctx  # noqa: PLC0415
     gateway_txn_token = _req_ctx().get("gateway_txn_token") or ""
     if gateway_txn_token:

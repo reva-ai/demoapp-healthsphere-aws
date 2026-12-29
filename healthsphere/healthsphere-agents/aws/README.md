@@ -24,7 +24,7 @@ statement here has one.
 | `AgentCoreControlPlane` | list/get to decide create-vs-update, then create or update the three runtimes |
 | `InvokeForVerification` | so the deploy can be tested afterwards; see the ARN note below |
 | `ExecutionRoleLifecycleAndPassRole` | deploy.sh creates `AgentCore-healthsphere-agent-exec` itself if missing, and `PassRole` is required to hand it to a runtime |
-| `AgentMachineIdentitySecret` | reads the m2m client secret so each agent can authenticate as itself on agent-to-agent hops |
+| `AgentMachineIdentitySecret` | reads the m2m client secret for agents that call each other directly. Calls through the gateway don't use it |
 | `ListLogGroupsIsAccountLevel` | `logs:DescribeLogGroups` cannot be scoped; see the ARN note below |
 | `ReadRuntimeLogs` | the per-group reads, to confirm PDP decisions after a deploy |
 

@@ -7,13 +7,16 @@ goes through an AgentCore Gateway where Reva's interceptor asks Reva whether it 
 This repository installs the whole demo in **your own AWS account**:
 
 1. One CloudFormation stack: the gateway, the Reva interceptor Lambda, a Cognito pool with the sign-in users, the
-   clinical tools Lambda and Bedrock model access.
+   clinical tools Lambda and Bedrock model access. People can sign in with Microsoft Entra ID instead of Cognito.
 2. One script that installs the code and points the app at the stack.
 3. The three agents deployed as AgentCore runtimes and registered on the gateway.
 4. The web app, run locally with `run.sh`.
 
 **Start here: [`healthsphere/quickstart/README.md`](healthsphere/quickstart/README.md).** Every setting is in
 [`healthsphere/quickstart/CONFIGURATION.md`](healthsphere/quickstart/CONFIGURATION.md).
+
+- **Sign in with Microsoft Entra ID:** [`healthsphere/quickstart/ENTRA.md`](healthsphere/quickstart/ENTRA.md)
+- **Upgrade from 1.0.0:** [`healthsphere/quickstart/UPGRADING.md`](healthsphere/quickstart/UPGRADING.md)
 
 ## What you need
 

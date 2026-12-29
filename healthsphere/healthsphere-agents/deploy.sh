@@ -434,6 +434,8 @@ for k in ("RTG_URL", "RTG_AUTH_TOKEN", "POLICYSTORE_ID"):
   # update-agent-runtime replaces the whole environment, so a hand-set value is
   # gone at the next deploy. Very noisy; unset it again afterwards.
   [[ -n "${REVA_AI_LOG_LEVEL:-}" ]] && rtg="$rtg,\"REVA_AI_LOG_LEVEL\":\"$REVA_AI_LOG_LEVEL\""
+  # Only for agents that call Reva or each other directly. Through the gateway the
+  # hop carries the signed-in person's token, and none of this is used.
   # The agent's own machine identity, used as `authorization` on /token/enrich.
   # Each agent authenticates as itself for agent -> agent hops; the end user's
   # token is the wrong principal there and the PDP rejects it.

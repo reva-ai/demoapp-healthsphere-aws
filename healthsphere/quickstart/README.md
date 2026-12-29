@@ -10,11 +10,14 @@ already attached, the HealthSphere tools function registered on that gateway as 
 ```
                                                       ┌──► agent runtimes         (step 3: deploy.sh)
 HealthSphere app ──► AgentCore Gateway ──► Reva  ─────┤
-   (Cognito login)      (this stack)       interceptor└──► clinical tools Lambda  (this stack)
+   (sign-in)            (this stack)       interceptor└──► clinical tools Lambda  (this stack)
                                            (this stack)
 ```
 
 Every call through the gateway, agent to agent or agent to tool, is checked by the interceptor before it goes on.
+
+People sign in with Amazon Cognito, which the stack sets up for you. To use Microsoft Entra ID instead, see [ENTRA.md](ENTRA.md).
+Already running version 1.0.0? See [UPGRADING.md](UPGRADING.md).
 
 ## What is in this repository
 
@@ -25,6 +28,8 @@ Run every command from the repository root, the folder you downloaded, which con
 | `healthsphere/quickstart/reva-agentcore-quickstart.json` | The stack this guide uses: interceptor + gateway + Cognito + tools + model access |
 | `healthsphere/quickstart/connect-stack.sh` | Writes the app's config, installs the interceptor and tools code, registers the agents |
 | [`healthsphere/quickstart/CONFIGURATION.md`](CONFIGURATION.md) | Every setting, every name the stack creates, the permissions boundary list |
+| [`healthsphere/quickstart/ENTRA.md`](ENTRA.md) | Optional: sign in with Microsoft Entra ID |
+| [`healthsphere/quickstart/UPGRADING.md`](UPGRADING.md) | From version 1.0.0 to 2.0.0 |
 | `healthsphere/healthsphere/` | The app (`run.sh`) |
 | `healthsphere/healthsphere-agents/` | The three agents (`deploy.sh`) |
 | `healthsphere/tools/tools_lambda.py` | The tools code the stack's function runs (uploaded by `--deploy-tools`) |
@@ -143,6 +148,7 @@ against your convention before you run anything.
 | Wants its own gateway name | `AgentCoreGatewayName` (letters, numbers and single hyphens, up to 48) |
 | Already has a role for the gateway | `CreateGatewayServiceRole=false` and `GatewayServiceRoleName=<existing role name>`. Its trust policy must let the AgentCore service assume it; the stack only adds an invoke policy |
 | Already has the gateway | `ExistingGatewayIdentifier=<gateway id>`. The stack then only updates it (its sign-in check and interceptor) and never creates or deletes it |
+| Signs people in with Microsoft Entra ID | `IdentityProvider=entra` and the `Entra...` settings. [ENTRA.md](ENTRA.md) has the steps |
 | Names the Cognito pool or sign-in domain | `CognitoUserPoolName`, `CognitoDomainPrefix` (lower case; the prefix must be unused across AWS in that region) |
 | Hosts the app somewhere other than your machine | `HumanAppCallbackUrlsCsv` and `HumanAppLogoutUrlsCsv` with your real addresses. They must equal the app's `COGNITO_REDIRECT_URI` and `HS_POST_LOGOUT` exactly |
 | Has Bedrock model access already | `CreateModelAccess=false` |
@@ -161,7 +167,7 @@ that resource, and CloudFormation then rolls everything back.
 tick "I acknowledge that AWS CloudFormation might create IAM resources with custom names" → Create. The form shows the
 settings in the same groups as [CONFIGURATION.md](CONFIGURATION.md#3-settings).
 
-**CLI.** The template is about 67 KB with whitespace removed, over the 51,200 byte limit of `--template-body`, so give
+**CLI.** The template is about 73 KB with whitespace removed, over the 51,200 byte limit of `--template-body`, so give
 the CLI a bucket (any bucket you own) to upload it to. This bucket is only for the template and is not part of the stack; the stack itself no longer creates or needs one. The console does the upload for you, so it needs no bucket.
 
 **Load your token first.** Pasting it into a command leaves it in your shell history, and a token that came with a
@@ -413,14 +419,15 @@ Run this from the root of this repository (add `--dry-run` first to see it):
 ./healthsphere/quickstart/connect-stack.sh --stack "$STACK" --region "$AWS_REGION" --deploy-tools
 ```
 
-It prints `wrote ...` for each file and ends with a `next` list. It writes the app's `.config` (gateway route, Cognito sign-in) and
+It prints `wrote ...` for each file and ends with a `next` list. It writes the app's `.config` (gateway route, and Cognito or Entra sign-in to match the stack) and
 `healthsphere/healthsphere-agents/env/quickstart.env`, keeps every other line you already had, and backs the old file up. The
 tools upload sends `healthsphere/tools/tools_lambda.py` to the tools function. If it cannot find the app, pass
 `--app-dir <folder with run.sh>` (and `--agents-dir`, `--tools-file`). Add `--public-url https://your-host` if the app is not on
 `http://localhost:8500`; the host must be one of the stack's `HumanAppCallbackUrlsCsv` URLs (the default is the localhost one,
 so add yours there when you create the stack). The agents send the custom attributes under their bare
 names (`mrn`, `hitl_status`, ...), which is what [`POLICIES.md`](../POLICIES.md) declares. Add `--hitl-prefix <prefix>` only if your
-store declares them with a prefix.
+store declares them with a prefix. Signing an order always asks for approval in the app; add `--approvals reva` to let a Reva
+policy decide instead ([how](UPGRADING.md#who-asks-for-approval)).
 
 ## 3. Deploy the agents (once)
 
@@ -435,8 +442,8 @@ The parentheses run it in a subshell, so you stay in the repository root for ste
 it creates, creates the execution role `AgentCore-healthsphere-agent-exec-<region>` if it is missing, and creates the three
 agent runtimes. Expect about ten minutes, with long quiet stretches while the image builds.
 
-**It refuses a checkout with uncommitted changes**, or one behind its remote (`REFUSING TO DEPLOY`). Edits you made count, and
-so does a backup file `connect-stack.sh` left when you ran step 2 more than once. Commit or remove them, or set
+**It refuses a checkout with uncommitted changes**, or one behind its remote (`REFUSING TO DEPLOY`). Edits you made count.
+Commit or remove them, or set
 `HS_ALLOW_DIRTY=1` (and `HS_ALLOW_BEHIND=1` for the second case) in front of the command.
 
 **Accounts that need a permissions boundary on every role** must create the agents' role first, named
@@ -497,7 +504,7 @@ You should see `healthsphere-tools`, `clinical-orders`, `records` and `admission
 ```
 
 `./run.sh check` only prints warnings and never stops the start. It may report missing `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. In gateway mode, which step 2 sets, the
-clinician's Cognito token authenticates the call; the app's `.config.example` says the keys are for invoking a runtime
+clinician's own token authenticates the call; the app's `.config.example` says the keys are for invoking a runtime
 directly. It also uses them to look up Slack approvers. If questions fail, add keys for this account to `.config`.
 
 Open `http://localhost:8500/healthsphere/signin`. The page first asks for your Reva token (the same one you gave the stack):
@@ -515,14 +522,14 @@ aws secretsmanager get-secret-value --secret-id "${PREFIX}emma.davis@healthspher
 ## When a question fails
 
 The app logs every call it makes to the gateway. Read the last lines of `healthsphere/healthsphere/.runtime/logs/app.log`
-(`./run.sh logs` follows the log and never returns, and the lines it prints starting `raw :` hold a clinician's access token:
-do not share them). The line starting `[RESP]` or `[agent]` says where it stopped:
+(`./run.sh logs` follows the log and never returns). With `HS_TOKEN_LOG=true` in `.config` the log also holds clinicians' access
+tokens: that is off by default, and such a log must not be shared. The line starting `[RESP]` or `[agent]` says where it stopped:
 
 | What the app log says | What it means | Where to look |
 |---|---|---|
 | The sign-in page does not load or redirects wrongly | The Cognito callback does not match the app's address | `.config` (`COGNITO_REDIRECT_URI`, `APP_PUBLIC_URL`); the stack's `HumanAppCallbackUrlsCsv` |
 | `gateway 403 code=rtg_unavailable` | The interceptor could not get a decision from Reva and denies by design (it never lets a request through unchecked) | The interceptor's log. Find the group with the command below, then read its latest events |
-| `gateway 403` with another code (`policy_denied`, `rtg_rejected`) | Reva decided against the request, or did not accept the token or the user | The interceptor's log; and your Reva store must know this Cognito user's id (the user's `sub`) |
+| `gateway 403` with another code (`policy_denied`, `rtg_rejected`) | Reva decided against the request, or did not accept the token or the user | The interceptor's log; and your Reva store must know this user's id (the Cognito `sub`, or the Entra object id) |
 | `gateway 424 ... Received error (500) from runtime` | The request reached the agent, and the agent itself failed | The agent runtime's log, below |
 | `ExpiredToken` in a terminal | Temporary AWS keys expired | Refresh them; step 3 |
 | `gateway 424 ... Received error (500) from runtime`, and the agent's log ends `Access to Anthropic models is not allowed for this account` | Bedrock refuses the model call: the account has not accepted the Anthropic agreement in this region, or an organisation policy blocks the model or the region | `aws bedrock get-foundation-model-availability --model-id anthropic.claude-sonnet-4-6 --region "$AWS_REGION"`. If a direct `converse` call from your own terminal fails with the same message in every region and with the `global.` profile too, the block is on the account and only its owner or AWS Support can lift it. If the agreement is missing, update the stack with `CreateModelAccess=true` (it accepts the agreement for the whole account and cannot be undone) or enable the model in the Bedrock console; if a policy blocks it, use another region or ask whoever manages the organisation |
@@ -576,22 +583,31 @@ interceptor repository. The interceptor function, its roles and the token secret
 `cloudformation/agentcore-gateway-interceptor.json`, which has been run in an account, with the differences in the table at
 the end. The interceptor code itself is never copied here: it is downloaded from GitHub (step 2).
 
-Confirmed on a real account (one run, with your own names, a permissions boundary and a KMS key): creating the stack, the
-gateway with its interceptor and the tools target, `connect-stack.sh` including the tools code upload, deploying the three
-agents, and registering them on the gateway (four targets `READY`). The app starts, signs a clinician in and sends the
-question to the gateway.
+Confirmed on a real account:
 
-Not yet run on a real account: `--deploy-interceptor` (tested offline against a stub; the earlier stack that fetched the code itself was the one run live). Not yet confirmed end to end: a complete chat turn that returns an answer, and the `sign_order` approval. The agents'
-own Reva check is off in this quickstart (see step 3).
+- Creating the stack with your own names, a permissions boundary and a KMS key, including the gateway, its interceptor and the
+  tools target.
+- `connect-stack.sh`, including both code uploads, deploying the three agents and registering them (four targets `READY`).
+- A full chat turn with Microsoft Entra ID sign-in and interceptor 2.0.0: a call allowed, a call refused by a policy that names
+  an agent and a person, and a `sign_order` approved and rejected through a Reva `ask` policy.
+
+Covered by offline tests only, so check these in your own account first:
+
+- Setting `IdentityProvider=entra` on the stack. The gateway in the run above was switched to Entra by hand.
+- A full chat turn with Cognito sign-in and interceptor 2.0.0.
+- Approvals asked for by the app (`--approvals app`, the default) rather than by a Reva policy.
+- Policy 3 in [`POLICIES.md`](../POLICIES.md), which changed in 2.0.0.
+
+The agents' own Reva check is off in this quickstart (see step 3).
 
 | Limitation | What to do |
 |---|---|
-| `healthsphere-agents/deploy.sh` must read the stack's three machine client ids | It takes them from `HS_SUPERVISOR_CLIENT_ID`, `HS_RECORDS_CLIENT_ID` and `HS_ADMISSIONS_CLIENT_ID`, which step 2 writes into `env/quickstart.env`. Without them it falls back to another pool's ids, and each agent logs "no client secret" and cannot authenticate as itself on agent-to-agent calls. Deploy with `HS_ENV=quickstart` so the file is read |
-| Reva's policy store must know your identities | Its Cedar policies and topology are keyed to entity ids (the `_new` suffix) and to users. Your Cognito users have their own ids, so the store needs the HealthSphere topology and policies for your tenant. Ask your Reva contact |
-| The interceptor reads one RTG token, from the secret | The HealthSphere app can also send a per-clinician token in `X-Reva-Runtime-Token`, which this interceptor does not use. Use the same token for the stack and at sign-in. A full chat turn including the `sign_order` approval has not been run against it |
+| `healthsphere-agents/deploy.sh` must read the stack's three machine client ids | It takes them from `HS_SUPERVISOR_CLIENT_ID`, `HS_RECORDS_CLIENT_ID` and `HS_ADMISSIONS_CLIENT_ID`, which step 2 writes into `env/quickstart.env`. Without them it falls back to another pool's ids, and each agent logs "no client secret". Calls through the gateway don't use these clients: they carry the signed-in person's token, and Reva learns which agent is calling from the interceptor. So with Entra you don't need an app per agent. Deploy with `HS_ENV=quickstart` so the file is read |
+| Reva's policy store must know your identities | Its Cedar policies and topology are keyed to entity ids (the `_new` suffix) and to users. Your users have their own ids, so the store needs the HealthSphere topology and policies for your tenant. Ask your Reva contact |
+| The interceptor reads one RTG token, from the secret | The HealthSphere app can also send a per-clinician token in `X-Reva-Runtime-Token`, which this interceptor does not use. Use the same token for the stack and at sign-in |
 | The tools function keeps its orders in memory | `place_order` followed by `sign_order` in a later invocation can miss the order when the Lambda environment was recycled between the two calls. A DynamoDB table would fix it; it is not built |
 | The tool list is in the template as well as in the app | The code is only in the app, but the seven tool definitions the gateway needs are also written into the template (`ToolsTarget`), mirroring the app's `target.json`. If the app adds or changes a tool, update the template's list too; a test compares them when the app is in the checkout |
-| The app's built-in defaults name another gateway and pool (`agent.js`, `auth.js`) | `.config` overrides them. Run step 2 before starting the app |
+| The app needs its settings before it can start working | Run step 2 before starting the app. `./run.sh check` lists what is missing |
 
 ## How this differs from `agentcore-gateway-interceptor.json`
 

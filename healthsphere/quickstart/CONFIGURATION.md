@@ -120,11 +120,23 @@ The stack takes no setting for this. It creates the interceptor function with a 
 | `RtgAuthMode` | `api-token` | `api-token` or `bearer` | How the token is sent to Reva: `api-token` as `X-API-Token: Bearer <token>`, `bearer` as `Authorization: Bearer <token>` |
 | `PromptKey` | `content` | Any non-empty name | The prompt field name in the request to Reva (`content`; older setups may use `userQuery`) |
 
+### Sign-in
+
+[ENTRA.md](ENTRA.md) has the steps for Entra.
+
+| Parameter | Default | Allowed | What it does |
+|---|---|---|---|
+| `IdentityProvider` | `cognito` | `cognito` or `entra` | Where people sign in, and whose tokens the gateway accepts. `cognito` is the pool this stack creates. `entra` is Microsoft Entra ID and needs the three ids below, and `CreateAgentCoreGateway=true`. The pool is still created, but nobody signs in with it. Can be changed on an existing stack; run `connect-stack.sh` afterwards so the app follows |
+| `EntraTenantId` | empty | Empty, or an id | Your directory (tenant) id. Required for `entra` |
+| `EntraApiAppId` | empty | Empty, or an id | Application (client) id of the Entra app that stands for the gateway, which accepts only tokens issued for it. Required for `entra` |
+| `EntraWebAppId` | empty | Empty, or an id | Application (client) id of the Entra app people sign in with. Required for `entra` |
+| `EntraLoginDomain` | empty | Empty, or a domain | Domain of your users' sign-in names, for example `contoso.onmicrosoft.com`. The app uses it to fill in the name on Microsoft's page |
+
 ### Identity and policy mapping
 
 | Parameter | Default | Allowed | What it does |
 |---|---|---|---|
-| `UserClaim` | `sub` | Any non-empty claim name | The JWT claim that identifies the user to Reva |
+| `UserClaim` | `sub` | Any non-empty claim name | The JWT claim that identifies the user to Reva. With `IdentityProvider=entra`, `sub` means `oid`, the Entra object id, because Entra's `sub` is different for every application. The `UserClaimInUse` output shows the one in use |
 | `TargetsJson` | see below | A JSON object; `{}` derives the ids from the target names | Maps each gateway target name to the Reva entity id it stands for. The default is the HealthSphere demo (ids end in `_new`); your Reva setup must hold the same ids (default below) |
 | `ContextMapJson` | `{}` | A JSON object; `{}` for none | Maps a call's argument names to the Cedar context attributes your policies read, for example `{"countries": "Acme_req_countries"}` |
 
@@ -168,7 +180,7 @@ The stack takes no setting for this. It creates the interceptor function with a 
 |---|---|---|---|
 | `CreateAgentCoreGateway` | `true` | `true` or `false` | `true` creates the gateway with the interceptor attached on request and response. Needs `CreateCognito=true` and a gateway service role (created, or named). `false` creates and changes no gateway: attach the interceptor yourself |
 | `AgentCoreGatewayName` | empty | Empty, or up to 48 letters, numbers and single hyphens | The gateway the stack creates. Ignored with `ExistingGatewayIdentifier` |
-| `ExistingGatewayIdentifier` | empty | Empty, or a gateway id | Update a gateway you already have instead of creating one. The stack replaces its authorizer with this stack's Cognito pool and never deletes it |
+| `ExistingGatewayIdentifier` | empty | Empty, or a gateway id | Update a gateway you already have instead of creating one. The stack replaces its sign-in check with this stack's (Cognito or Entra) and never deletes it |
 | `CreateToolsTarget` | `true` | `true` or `false` | `true` creates the HealthSphere tools function and registers it on the gateway as `healthsphere-tools`. It starts empty; `connect-stack.sh --deploy-tools` uploads the app's code. `false` if you register your own tools. Only used when the stack creates the gateway |
 
 ### Bedrock model access

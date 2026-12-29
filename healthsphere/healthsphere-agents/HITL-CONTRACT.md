@@ -45,11 +45,16 @@ implementations always did it this way.
   "action": "patient_discharge",
   "arguments": { "mrn": "MRN-1004", "destination": "home" },
   "display_message": "This action needs a second clinician to approve it before it can be carried out.",
-  "requester": "<cognito sub of the clinician who asked>",
+  "requester": "<user id of the clinician who asked>",
   "session_id": "<runtimeSessionId — the join key>",
-  "prompt": "<the user's original words>"
+  "prompt": "<the user's original words>",
+  "approval_token": "<Reva's token, only when a Reva ask policy raised this>",
+  "approval_expires_at": "<when that token expires>"
 }
 ```
+
+`approval_token` is a credential. The app keeps it on its server: it never reaches
+the browser, Slack or a log.
 
 `display_message` is what a clinician sees. It never contains the words Cedar,
 PDP, Reva, policy store or governance.
@@ -78,18 +83,25 @@ Sent when someone decides. Same `session_id`, so the trace continues.
 ```json
 {
   "input": { "prompt": "<the original prompt, verbatim>" },
-  "actor_id": "<requester's cognito sub>",
+  "actor_id": "<requester's user id>",
   "actor_name": "...", "actor_role": "...", "actor_email": "...",
   "hitl": {
     "status": "approved" | "rejected",
-    "approver": "<approver's cognito sub>",
-    "approval_id": "<the app's approval record id>"
+    "approver": "<approver's user id>",
+    "approval_id": "<the app's approval record id>",
+    "action": "<the tool that was decided on>",
+    "arguments": { "<exactly as they were shown>": "" },
+    "approval_token": "<Reva's token, only when approved>"
   }
 }
 ```
 
-`approver` is the **Cognito sub**, not a display name and not a Slack user id.
-An approver who cannot be mapped to a sub is not an approver, and the approval
+With `action` present, and the tool one of the agent's own on the gateway route, the
+agent repeats exactly that call. Otherwise it runs the prompt again.
+
+`approver` is the **user id Reva knows** (the Cognito `sub`, or the Entra object
+id), not a display name and not a Slack user id.
+An approver who cannot be mapped to one is not an approver, and the approval
 is refused.
 
 ## 3. Terminal — agent to app

@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 .env
 *.env
+*.env.bak*
 !*.env.example
 .config
 .config.bak*

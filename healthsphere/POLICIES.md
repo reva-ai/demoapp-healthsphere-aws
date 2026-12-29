@@ -1,8 +1,15 @@
 # HealthSphere — policies and run-time attributes
 
-Store: Healthsphere Clinical Assistant App. Entities use the `_new` suffix.
-Every attribute name below is the bare name. Nothing carries the
-`HealthsphereClinicalAssistantApp_` prefix.
+Every attribute name below is the bare name, with no prefix.
+
+**The ids have to match your store.** The policies use the ids the quickstart sends to Reva, which end in `_new`. If your Reva
+console shows other ids for the agents or the MCP server, use those here and in the stack's `TargetsJson` parameter. Reva is
+asked about each tool as `<MCP server id>/<tool name>`, so it has to hold the tools under those ids too.
+
+**These only take things away.** Keep your store's default policy that permits everything. The policies below restrict it.
+
+**The agents have to be version 2.0.0 or later.** Before that, Reva saw every call as the signed-in person's, and a policy that
+names an agent never applied.
 
 ## Run Time Attributes (Schema tab → Run Time Attributes)
 
@@ -10,9 +17,9 @@ Schema name for all four: `AgenticAI`. Type: `String`. Required: off. Default: l
 
 | Attribute name | Actions | Values the agents send | Read by |
 |---|---|---|---|
-| `mrn` | `invokeTool`, `invokeAgent` | `MRN-1001` … `MRN-1004` | Policies 1, 3, 4 |
+| `mrn` | `invokeTool`, `invokeAgent` | `MRN-1001` … `MRN-1004`, on tool calls only | Policies 1, 3, 4 |
 | `hitl_status` | `invokeTool` | `approved` or `rejected` | Policy 2 |
-| `hitl_approver` | `invokeTool` | the approving clinician's Cognito sub | Policy 4 |
+| `hitl_approver` | `invokeTool` | the approving clinician's user id (Cognito `sub`, or Entra object id) | Policy 4 |
 | `hitl_approval_id` | `invokeTool` | the approval's id | none (sent with every verdict) |
 
 ### What to put in each box
@@ -33,14 +40,16 @@ One row per attribute (**+ New attribute**). The columns are, left to right:
 - Save the schema (the Save or Publish control for the Schema tab, not the policy Save) before saving any policy.
 
 - **Default empty and Required off.** Every policy tests `context has …` before reading an attribute, so "absent" has to be a possible state.
-- **Declare each attribute for every action in its row.** An attribute only reaches Cedar on the actions it is declared for. `mrn` declared for `invokeTool` only was missing on `invokeAgent` hops.
+- **Declare each attribute for every action in its row.** An attribute only reaches Cedar on the actions it is declared for.
+- **Test the patient on tool calls.** `mrn` is an argument of the tools. A call from one agent to another carries only text, so `context has mrn` is false there.
 - **Save the schema before the policies.** A policy that reads an attribute the saved schema doesn't have for that action is rejected as "impossible: evaluates to false for all valid requests".
 
 ## Policies (4)
 
 > **Before you save these policies, replace the three user placeholders.** Reva identifies a user by
-> their Cognito `sub`, and your stack created its own users, so the ids are unique to your pool. A
-> policy saved with a placeholder, or with another pool's id, saves without error and never fires.
+> their Cognito `sub`, or by their Entra object id if you [sign in with Entra](quickstart/ENTRA.md). The ids are
+> unique to your pool or tenant. A policy saved with a placeholder, or with somebody else's id, saves without
+> error and never fires.
 
 | Placeholder | User (Cognito username) | Used in |
 |---|---|---|
@@ -48,11 +57,17 @@ One row per attribute (**+ New attribute**). The columns are, left to right:
 | `<SARAH_JOHNSON_SUB>` | `sarah.johnson@healthsphere.com` (Dr. Sarah Johnson) | Policy 4 |
 | `<LILY_ARMSTRONG_SUB>` | `lily.armstrong@healthsphere.com` (Lily Armstrong) | Policy 3 |
 
-List every user with their `sub` (the pool id is the stack's `CognitoUserPoolId` output):
+With Cognito, list every user with their `sub` (the pool id is the stack's `CognitoUserPoolId` output):
 
 ```bash
 POOL=$(aws cloudformation describe-stacks --stack-name "$STACK" --region "$AWS_REGION" --query "Stacks[0].Outputs[?OutputKey=='CognitoUserPoolId'].OutputValue" --output text)
 aws cognito-idp list-users --user-pool-id "$POOL" --region "$AWS_REGION" --query "Users[].[Username,Attributes[?Name=='sub'].Value|[0]]" --output text
+```
+
+With Entra, print one person's object id:
+
+```bash
+az ad user show --id emma.davis@contoso.onmicrosoft.com --query id -o tsv
 ```
 
 The same ids must be on the `Identity::User` entities in your Reva topology.
@@ -90,19 +105,21 @@ when {
 ```
 
 ### Policy 3 — `Lily Armstrong reads charts only for her assigned patients`
-Denies the Clinical Orders Agent consulting the Records Agent for a chart on behalf of Lily Armstrong when the patient is not on her assignment (MRN-1003, MRN-1004).
+Denies the Records Agent reading a chart or lab results for Lily Armstrong when the patient is not on her assignment (MRN-1003, MRN-1004).
+
+Changed in 2.0.0. The earlier version was on the call between the two agents, which doesn't carry the patient number, so it would refuse her every chart.
 
 ```cedar
 forbid (
-    principal == AgenticAI::Agent::"clinical_orders_agent_new",
-    action == AgenticAI::Action::"invokeAgent",
-    resource == AgenticAI::Agent::"records_agent_new"
+    principal == AgenticAI::Agent::"records_agent_new",
+    action == AgenticAI::Action::"invokeTool",
+    resource
 )
 when {
+    (resource == AgenticAI::Tool::"healthsphere-mcp_new/get_patient" ||
+     resource == AgenticAI::Tool::"healthsphere-mcp_new/get_lab_results") &&
     context has onBehalfOf &&
     context.onBehalfOf == Identity::User::"<LILY_ARMSTRONG_SUB>" &&
-    context has promptIntent &&
-    context.promptIntent.contains(AgenticAI::Skill::"patient-records") &&
     !(context has mrn &&
       ["MRN-1003", "MRN-1004"].contains(context.mrn))
 };
@@ -125,8 +142,48 @@ when {
 };
 ```
 
+## Optional policies
+
+### Ask for approval before signing
+
+Lets Reva decide when a signature needs approval, instead of the app. The app shows the text in `@obligation` with Approve and
+Reject buttons. Before you add it, run `connect-stack.sh --approvals reva` and deploy the agents again: see
+[who asks for approval](quickstart/UPGRADING.md#who-asks-for-approval).
+
+```text
+@obligation("A second clinician must approve this order before it can be signed.")
+ask (
+    principal == AgenticAI::Agent::"clinical_orders_agent_new",
+    action == AgenticAI::Action::"invokeTool",
+    resource == AgenticAI::Tool::"healthsphere-mcp_new/sign_order"
+);
+```
+
+Policies 2 and 4 still apply, before and after an approval. `ask` works for the supervisor's own tools: `place_order`,
+`sign_order` and `record_vitals`. The app can't resume a records or admissions call after an approval yet.
+
+### Refuse callers Reva doesn't know
+
+Anyone with a valid token from your user directory can reach the gateway, including another application with a token of its own.
+Reva doesn't know such a caller, so a store that permits everything lets it through. This refuses it:
+
+```cedar
+forbid (
+    principal,
+    action,
+    resource
+)
+when {
+    principal is Identity::User &&
+    !(principal has externalId)
+};
+```
+
+**Check first that every `Identity::User` in your store has an `externalId`.** Anyone without one, or not in Reva at all, is
+refused at their first question. Users imported by Reva's Microsoft Entra integration have it.
+
 ## Before you rely on these
 
 - **The agents must send the bare names.** Set `HITL_ATTR_PREFIX=NONE` for the agents (the quickstart's `connect-stack.sh` writes it). With any other value they send prefixed names, these policies never match, and everything is allowed.
 - **Save the schema first.** A policy that reads an attribute the saved schema lacks is rejected as "impossible".
-- Every policy here is a `forbid`; the topology generates the allows.
+- **Test each one.** A policy with a wrong id saves without error and never fires. Ask the question it should stop, and look for the refusal in Reva's decision log.

@@ -273,24 +273,15 @@ def _actor_line(payload) -> str:
 
 
 def _gateway_txn_token_from_headers() -> str:
-    """[ADAPTATION, CURRENTLY ALWAYS EMPTY] The Lambda interceptor's injected
-    X-Transaction-Token (or its X-REVA-TOKEN alias) — if it ever reached this
-    process's own inbound headers. Confirmed 23 Nov 2026, via this exact
-    function's own diagnostic logging, that it never does: when a Runtime is
-    invoked as a Gateway target, AWS does not deliver custom headers into
-    BedrockAgentCoreContext.get_request_headers() regardless of the Gateway
-    target's allowedRequestHeaders — only `baggage`/`traceparent` (OTel's own
-    propagation) survive that hop. (A sibling reference interceptor found
-    the actual fix: the Runtime's OWN requestHeaderConfiguration.
-    requestHeaderAllowlist, a second, separate allowlist from the Gateway
-    target's — unset here; see the interceptor repository's notes
-    before deciding whether to set it and revive this function's caller.)
-    HealthSphere's agent -> agent hop instead declares the caller via
-    X-HS-Caller (common/a2a.py's _via_gateway(), read by the interceptor's
-    own _hs_subject_override() hook) — the same hop this function's result
-    would otherwise have carried. Left in place, dormant, rather than
-    deleted: a real fix to requestHeaderConfiguration would make it live
-    again with no other code change.
+    """The token the interceptor made for the call that invoked this agent.
+
+    It says which agent this is and who it is working for. The agent sends it on
+    every call it makes, so Reva judges those as this agent's, not the user's.
+
+    AgentCore passes a header to an agent only if the RUNTIME's own
+    requestHeaderAllowlist names it (deploy.sh sets that). The gateway target's
+    allowedRequestHeaders is a separate list and isn't enough. Empty when the
+    agent wasn't called through the gateway.
     """
     headers = BedrockAgentCoreContext.get_request_headers() or {}
     lowered = {k.lower(): v for k, v in headers.items()}
