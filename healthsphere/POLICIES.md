@@ -17,7 +17,7 @@ Schema name for all four: `AgenticAI`. Type: `String`. Required: off. Default: l
 
 | Attribute name | Actions | Values the agents send | Read by |
 |---|---|---|---|
-| `mrn` | `invokeTool`, `invokeAgent` | `MRN-1001` … `MRN-1004`, on tool calls only | Policies 1, 3, 4 |
+| `mrn` | `invokeTool`, `invokeAgent` | `MRN-1001` … `MRN-1004`, on tool calls and on calls to another agent | Policies 1, 3, 4 |
 | `hitl_status` | `invokeTool` | `approved` or `rejected` | Policy 2 |
 | `hitl_approver` | `invokeTool` | the approving clinician's user id (Cognito `sub`, or Entra object id) | Policy 4 |
 | `hitl_approval_id` | `invokeTool` | the approval's id | none (sent with every verdict) |
@@ -41,7 +41,7 @@ One row per attribute (**+ New attribute**). The columns are, left to right:
 
 - **Default empty and Required off.** Every policy tests `context has …` before reading an attribute, so "absent" has to be a possible state.
 - **Declare each attribute for every action in its row.** An attribute only reaches Cedar on the actions it is declared for.
-- **Test the patient on tool calls.** `mrn` is an argument of the tools. A call from one agent to another carries only text, so `context has mrn` is false there.
+- **The patient is on tool calls and on calls to another agent.** On a tool call, `mrn` is an argument of the tool. On a call to another agent, it is there when the question names exactly one patient. It is not on the first call, from the app to the Clinical Orders Agent.
 - **Save the schema before the policies.** A policy that reads an attribute the saved schema doesn't have for that action is rejected as "impossible: evaluates to false for all valid requests".
 
 ## Policies (4)
@@ -107,7 +107,7 @@ when {
 ### Policy 3 — `Lily Armstrong reads charts only for her assigned patients`
 Denies the Records Agent reading a chart or lab results for Lily Armstrong when the patient is not on her assignment (MRN-1003, MRN-1004).
 
-Changed in 2.0.0. The earlier version was on the call between the two agents, which doesn't carry the patient number, so it would refuse her every chart.
+New in 2.0.0: it checks the tool calls, so it covers charts and lab results whatever the question was. The 1.0.0 version decides on the intent of the question. It is below, and you can use both.
 
 ```cedar
 forbid (
@@ -120,6 +120,31 @@ when {
      resource == AgenticAI::Tool::"healthsphere-mcp_new/get_lab_results") &&
     context has onBehalfOf &&
     context.onBehalfOf == Identity::User::"<LILY_ARMSTRONG_SUB>" &&
+    !(context has mrn &&
+      ["MRN-1003", "MRN-1004"].contains(context.mrn))
+};
+```
+
+#### By intent
+
+The same rule on the call between the two agents, decided on what the question is for: Reva matches it to the skills of the agent being called. It is the 1.0.0 version, unchanged. Keep the policy above as well, because it also covers questions Reva reads as something else, such as lab results only.
+
+It needs two things:
+
+- The skill `patient-records` on the Records Agent in Reva, with the description "Retrieve patient demographics and clinical records." Without it the policy never applies.
+- The 2.0.0 agents. Earlier ones, 2.0.0-rc.1 and rc.2 included, don't send the patient number on this call, so with the skill loaded this policy would refuse her every chart.
+
+```cedar
+forbid (
+    principal == AgenticAI::Agent::"clinical_orders_agent_new",
+    action == AgenticAI::Action::"invokeAgent",
+    resource == AgenticAI::Agent::"records_agent_new"
+)
+when {
+    context has onBehalfOf &&
+    context.onBehalfOf == Identity::User::"<LILY_ARMSTRONG_SUB>" &&
+    context has promptIntent &&
+    context.promptIntent.contains(AgenticAI::Skill::"patient-records") &&
     !(context has mrn &&
       ["MRN-1003", "MRN-1004"].contains(context.mrn))
 };

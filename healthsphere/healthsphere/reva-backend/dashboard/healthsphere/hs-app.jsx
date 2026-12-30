@@ -443,10 +443,9 @@ const HS_POLICIES = [
   { resource: "healthsphere-mcp_new/sign_order", hitl: "approved", prompt: /MRN-1003/i,
     name: "Separation of duties: Dr. Sarah Johnson may not approve orders for her brother",
     why: "Dr. Sarah Johnson approved this order, and the patient, Lucas Bennett (MRN-1003), is her brother. This policy refuses her approval of orders for her own family, even as his attending: another physician has to sign off." },
-  // On the Records Agent's own tool calls: the call between the two agents
-  // doesn't carry the patient number.
-  ...["get_patient", "get_lab_results"].map((tool) => ({
-    resource: "healthsphere-mcp_new/" + tool, persona: "lily.armstrong@healthsphere.com",
+  // On the call to the Records Agent (the intent version) and on its tool calls.
+  ...["records_agent_new", "healthsphere-mcp_new/get_patient", "healthsphere-mcp_new/get_lab_results"].map((resource) => ({
+    resource, persona: "lily.armstrong@healthsphere.com",
     name: "Lily Armstrong reads charts only for her assigned patients",
     why: "Lily Armstrong asked to read a patient's chart, and this patient is not on her assignment (she has MRN-1003 and MRN-1004). This policy lets the Records Agent read a chart on her behalf only for her own patients." })),
 ];

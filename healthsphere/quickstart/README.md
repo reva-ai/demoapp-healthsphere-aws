@@ -588,15 +588,19 @@ Confirmed on a real account:
 - Creating the stack with your own names, a permissions boundary and a KMS key, including the gateway, its interceptor and the
   tools target.
 - `connect-stack.sh`, including both code uploads, deploying the three agents and registering them (four targets `READY`).
-- A full chat turn with Microsoft Entra ID sign-in and interceptor 2.0.0: a call allowed, a call refused by a policy that names
-  an agent and a person, and a `sign_order` approved and rejected through a Reva `ask` policy.
+- A fresh install in a region that had none, following this guide, up to a full chat turn. Reva's decisions were only logged
+  for that turn (`MonitorMode=true`), because the store didn't hold that install's users yet.
+- Switching a stack to Microsoft Entra ID with `IdentityProvider=entra`, and back to Cognito.
+- Full chat turns with Entra sign-in and with Cognito sign-in, on interceptor 2.0.0: calls allowed, and calls refused by a
+  policy that names an agent and a person (Policies 1 and 3 in [`POLICIES.md`](../POLICIES.md)).
+- Both ways of asking for approval: the app pausing an order until someone approves it, and a Reva `ask` policy on
+  `sign_order`, approved and rejected.
 
-Covered by offline tests only, so check these in your own account first:
+These runs used Amazon Nova Pro (`HS_MODEL_ID`), not the default model.
 
-- Setting `IdentityProvider=entra` on the stack. The gateway in the run above was switched to Entra by hand.
-- A full chat turn with Cognito sign-in and interceptor 2.0.0.
-- Approvals asked for by the app (`--approvals app`, the default) rather than by a Reva policy.
-- Policy 3 in [`POLICIES.md`](../POLICIES.md), which changed in 2.0.0.
+Covered by offline tests only, so check it in your own account first:
+
+- The intent version of Policy 3. It needs the skill in Reva, on the Records Agent.
 
 The agents' own Reva check is off in this quickstart (see step 3).
 

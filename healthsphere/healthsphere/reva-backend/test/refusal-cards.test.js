@@ -20,6 +20,7 @@ test("every refusal the demo sets up gets the right explanation", () => {
   const lily = "Get me the patient record details for MRN-1001.";
   assert.match(card({ resource: tool("get_patient") }, LILY, lily), /assigned patients/);
   assert.match(card({ resource: tool("get_lab_results") }, LILY, lily), /assigned patients/);
+  assert.match(card({ resource: "records_agent_new" }, LILY, lily), /assigned patients/);
   assert.match(card({ resource: tool("get_lab_results") }, EMMA, "Get the lab results for patient MRN-1003"), /records_agent_new/);
   const sign = { resource: tool("sign_order") };
   assert.match(card({ ...sign, hitl: "rejected" }, LILY, "MRN-1004"), /sign_order/);
@@ -29,7 +30,7 @@ test("every refusal the demo sets up gets the right explanation", () => {
 
 test("a refusal no policy names gets no explanation", () => {
   assert.equal(card({ resource: tool("get_patient") }, EMMA, "MRN-1001"), "");
-  assert.equal(card({ resource: "records_agent_new" }, LILY, "MRN-1001"), "");
+  assert.equal(card({ resource: "records_agent_new" }, EMMA, "MRN-1001"), "");
 });
 
 test("each card names a policy in POLICIES.md that covers its resource", () => {
@@ -37,6 +38,6 @@ test("each card names a policy in POLICIES.md that covers its resource", () => {
     const start = policies.indexOf("`" + rule.name + "`");
     assert.ok(start > 0, rule.name);
     const text = policies.slice(start, policies.indexOf("\n### ", start));
-    assert.ok(text.includes(`Tool::"${rule.resource}"`), `${rule.name} doesn't cover ${rule.resource}`);
+    assert.ok(text.includes(`::"${rule.resource}"`), `${rule.name} doesn't cover ${rule.resource}`);
   }
 });

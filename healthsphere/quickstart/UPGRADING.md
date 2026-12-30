@@ -16,8 +16,9 @@ All four sample policies in [POLICIES.md](../POLICIES.md) name an agent as the c
 they are in your store, they start to work after the upgrade. Do this before you upgrade:
 
 1. **Look for policies whose `principal` is an agent.** Those are the ones that will start to apply.
-2. **Replace Policy 3 with the new version.** The 1.0.0 version checks the patient on a call that doesn't carry the patient
-   number, so it would refuse every chart Lily Armstrong asks for, her own patients included.
+2. **Add the new Policy 3.** You can keep the 1.0.0 version beside it, because the 2.0.0 agents send the patient number it
+   reads. Deploy the agents again as part of the upgrade: with older ones, the 1.0.0 version would refuse every chart Lily
+   Armstrong asks for, her own patients included.
 
 ## Steps
 
