@@ -54,7 +54,7 @@ again.
 ## Who asks for approval
 
 Signing an order needs approval. Either the app or Reva can ask for it. Use one, never both: with both, the app stops the
-order before Reva is asked, and the approved order is then refused with "The approval was no longer valid".
+order before Reva is asked, and the approved order is then refused with "Reva still asks for approval".
 
 | | How to set it | When it asks |
 |---|---|---|

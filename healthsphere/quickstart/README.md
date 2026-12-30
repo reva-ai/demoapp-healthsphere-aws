@@ -503,9 +503,9 @@ You should see `healthsphere-tools`, `clinical-orders`, `records` and `admission
 (cd healthsphere/healthsphere && ./run.sh check; ./run.sh start)
 ```
 
-`./run.sh check` only prints warnings and never stops the start. It may report missing `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. In gateway mode, which step 2 sets, the
-clinician's own token authenticates the call; the app's `.config.example` says the keys are for invoking a runtime
-directly. It also uses them to look up Slack approvers. If questions fail, add keys for this account to `.config`.
+`./run.sh check` only prints warnings and never stops the start. In gateway mode, which step 2 sets, the app needs no AWS keys:
+the clinician's own token authenticates the call. The app uses keys only to invoke a runtime directly and to look up Slack
+approvers.
 
 Open `http://localhost:8500/healthsphere/signin`. The page first asks for your Reva token (the same one you gave the stack):
 paste it, then sign in as a user. Each user's generated password is in Secrets Manager, under the stack's

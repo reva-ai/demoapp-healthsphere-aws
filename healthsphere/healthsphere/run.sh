@@ -112,8 +112,12 @@ cmd_check() {
   }
   echo
   log "── credentials the app needs to reach AWS ──"
-  _need AWS_ACCESS_KEY_ID     "the app invokes the AgentCore supervisor; without this every question fails"
-  _need AWS_SECRET_ACCESS_KEY "as above"
+  if [[ "${GATEWAY_LIVE:-false}" == "true" ]]; then
+    log "ok  AWS keys not needed: the signed-in person's token authenticates the gateway call"
+  else
+    _need AWS_ACCESS_KEY_ID     "the app invokes the AgentCore supervisor; without this every question fails"
+    _need AWS_SECRET_ACCESS_KEY "as above"
+  fi
   _need AWS_REGION            "defaults to us-west-2 in code, but be explicit"
   if [[ "${GATEWAY_LIVE:-false}" == "true" ]]; then
     _need GATEWAY_URL         "the AgentCore gateway the app calls (GATEWAY_LIVE=true)"

@@ -568,8 +568,11 @@ async def replay_decided(role: str, tool_name: str, arguments: dict) -> str:
         reva.mark_answered()
         failed = False
     except GatewayApproval:
-        text = ("The approval was no longer valid, so nothing was carried out. "
-                "Please raise the request again." if approved else
+        # Reva still asks: the approval ran out, or it was the app's own and an
+        # `ask` policy covers the same tool (quickstart/UPGRADING.md: never both).
+        text = ("Reva still asks for approval, so nothing was carried out. Please "
+                "raise the request again. If this keeps happening, the app and a Reva "
+                "policy are both asking: use only one." if approved else
                 "This action was not approved, so it was not carried out.")
     except reva.PolicyDenied as d:
         text = reva.deny_message(str(d), action=tool_name, resource=rid)
