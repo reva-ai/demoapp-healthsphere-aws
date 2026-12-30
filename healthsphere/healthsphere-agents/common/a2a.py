@@ -131,11 +131,25 @@ def _via_gateway(target_role: str, body_payload: dict, user_token: str,
     # user_token, user_access_token and reva_token -- all of which would then
     # land in the RTG decision log. Answered to the supervisor's model as a
     # plain message (no fault, no deny): nothing was refused, nothing was asked.
-    if not str(((body_payload.get("input") or {}).get("prompt")) or "").strip():
+    prompt = str(((body_payload.get("input") or {}).get("prompt")) or "").strip()
+    if not prompt:
         logger.warning("empty delegation prompt for %s: not sent to the gateway", target)
         return {"output": {"message": f"No request text was given, so nothing was "
                                       f"sent to the {target_role} agent.",
                            "role": target_role}}
+    # The same request as an A2A message, beside the fields the sub-agent reads
+    # (it ignores these). An A2A message's `metadata` is the only part of an agent
+    # call the interceptor passes to policies as context, and a policy that keeps a
+    # nurse to her own patients needs the patient on this hop, beside the intent
+    # Reva works out here. Naming no patient, or several, sends none.
+    from common import reva as _reva  # noqa: PLC0415 — see invoke_agent()'s own deferred import
+    message = {"role": "user", "messageId": uuid.uuid4().hex,
+               "parts": [{"kind": "text", "text": prompt}]}
+    patient = _reva.mrn_context(prompt)
+    if patient:
+        message["metadata"] = patient
+    body_payload = {**body_payload, "jsonrpc": "2.0", "id": message["messageId"],
+                    "method": "message/send", "params": {"message": message}}
     # The REAL ambient trace first -- the one the entry hop's own evaluation
     # and this turn's OTel span tree already share -- not one fabricated from
     # thread_id. See _fallback_traceparent()'s docstring for what using the
@@ -148,7 +162,6 @@ def _via_gateway(target_role: str, body_payload: dict, user_token: str,
     # row off the fabricated thread-id value even once traceparent carried
     # the real trace. That is what put the agent -> agent hop in its own
     # TraceID instead of the turn's.
-    from common import reva as _reva  # noqa: PLC0415 — see invoke_agent()'s own deferred import
     ambient = _reva._traceparent()
     if ambient:
         traceparent = ambient
@@ -250,8 +263,12 @@ def _via_gateway(target_role: str, body_payload: dict, user_token: str,
             if isinstance(err, dict):
                 if err.get("message"):
                     reason = str(err["message"])
-                if isinstance(err.get("code"), str):
-                    code = err["code"]
+                # An A2A call is refused with a JSON-RPC error: a number in `code`,
+                # and the cause in `data.code`.
+                data = err.get("data")
+                for value in (err.get("code"), data.get("code") if isinstance(data, dict) else None):
+                    if isinstance(value, str):
+                        code = value
         except Exception:  # noqa: BLE001
             pass
         if code == "rtg_unavailable":

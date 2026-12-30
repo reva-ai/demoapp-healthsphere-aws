@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from common import a2a
+from common import a2a, reva
 
 BODY = {"input": {"prompt": "labs for MRN-1003"}, "thread_id": "t1",
         "user_access_token": "A", "user_token": "U", "reva_token": "R"}
@@ -74,3 +74,43 @@ def test_empty_prompt_is_never_sent(monkeypatch, prompt):
     out, calls = _via(monkeypatch, 200, {}, payload={**BODY, "input": {"prompt": prompt}})
     assert calls == []
     assert "fault" not in out["output"] and "denied" not in out["output"]
+
+
+def _sent(monkeypatch, prompt):
+    sent = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        sent.update(json)
+        return _Resp(200, {"output": {"message": "ok"}})
+
+    monkeypatch.setattr(a2a, "HS_GATEWAY_URL", "https://gw.test")
+    monkeypatch.setattr(a2a.httpx, "post", fake_post)
+    monkeypatch.setattr(reva, "HITL_ATTR_PREFIX", "")
+    a2a._via_gateway("records", {**BODY, "input": {"prompt": prompt}}, "", "ACCESS")
+    return sent
+
+
+@pytest.mark.parametrize("prompt,metadata", [
+    ("Get the latest vitals for patient MRN-1004.", {"mrn": "MRN-1004"}),
+    ("Get the chart for mrn 1001", {"mrn": "MRN-1001"}),
+    ("Compare MRN-1001 and MRN-1004", None),
+    ("Who is on the ward today?", None),
+])
+def test_the_patient_travels_as_a2a_metadata(monkeypatch, prompt, metadata):
+    sent = _sent(monkeypatch, prompt)
+    message = sent["params"]["message"]
+    assert (sent["jsonrpc"], sent["method"]) == ("2.0", "message/send")
+    assert message["parts"] == [{"kind": "text", "text": prompt}]
+    assert message.get("metadata") == metadata
+    # What the sub-agent reads is unchanged, and no token is in the message.
+    assert sent["input"] == {"prompt": prompt} and sent["thread_id"] == "t1"
+    assert not {"U", "R", "ACCESS"} & set(json.dumps(message).split('"'))
+
+
+@pytest.mark.parametrize("code,expect", [
+    ("policy_denied", "denied"), ("rtg_unavailable", "unavailable"), ("rtg_rejected", "error")])
+def test_a2a_refusal_reads_the_cause_from_data(monkeypatch, code, expect):
+    out, _ = _via(monkeypatch, 403, {"jsonrpc": "2.0", "id": "1", "error": {
+        "code": -32003, "message": "Blocked", "data": {"code": code}}})
+    o = out["output"]
+    assert o.get("denied") is True if expect == "denied" else (o.get("fault") == expect and not o.get("denied"))
