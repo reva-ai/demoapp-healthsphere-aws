@@ -519,6 +519,9 @@ aws secretsmanager get-secret-value --secret-id "${PREFIX}emma.davis@healthspher
   --query SecretString --output text
 ```
 
+The [scenario guide (PDF)](../HealthSphere-scenario-guide.pdf) takes you through the suggestions in the chat: who signs in, what to
+click, what to expect, and which policy decides it.
+
 ## When a question fails
 
 The app logs every call it makes to the gateway. Read the last lines of `healthsphere/healthsphere/.runtime/logs/app.log`
@@ -629,6 +632,8 @@ Not run on AWS with this version, so check them in your own account first:
 
 - The default model.
 - Policy 4. It was run with an earlier build of 2.0.0.
+- The Intent Drift guardrail, which stops the order hidden in a lab report (scenario 7 in the scenario guide). Without the
+  guardrail, the order was placed and its signature waited for approval.
 - Approvals in Slack.
 
 The agents' own Reva check is off in this quickstart (see step 3).

@@ -17,6 +17,7 @@ This repository installs the whole demo in **your own AWS account**:
 
 - **Sign in with Microsoft Entra ID:** [`healthsphere/quickstart/ENTRA.md`](healthsphere/quickstart/ENTRA.md)
 - **Upgrade from 1.0.0:** [`healthsphere/quickstart/UPGRADING.md`](healthsphere/quickstart/UPGRADING.md)
+- **Run the demo:** [scenario guide (PDF)](healthsphere/HealthSphere-scenario-guide.pdf). Who signs in, what to click, what to expect, and which policy decides it.
 
 ## What you need
 
@@ -34,6 +35,7 @@ This repository installs the whole demo in **your own AWS account**:
 | [`healthsphere/healthsphere-agents/`](healthsphere/healthsphere-agents/) | The three LangGraph agents and the MCP server, deployed with `deploy.sh` |
 | [`healthsphere/tools/`](healthsphere/tools/) | The clinical tools Lambda |
 | [`healthsphere/POLICIES.md`](healthsphere/POLICIES.md) | The Cedar policies and run-time attributes the Reva store needs |
+| [`healthsphere/HealthSphere-scenario-guide.pdf`](healthsphere/HealthSphere-scenario-guide.pdf) | The seven demo scenarios, step by step |
 
 The interceptor code lives in [`reva-ai/reva-agentcore-gateway-authorization`](https://github.com/reva-ai/reva-agentcore-gateway-authorization);
 the quickstart downloads it, so it is not copied here.
