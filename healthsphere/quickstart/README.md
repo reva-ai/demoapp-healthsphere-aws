@@ -112,7 +112,7 @@ each agent runtime.
 
 ## Run order at a glance
 
-Steps 0 to 4 were run in this order against a real account (the last row is only partly confirmed: see [Status](#status-and-known-limitations)). Check the right-hand column before you go on: if it does
+Steps 0 to 5 were run in this order against a real account (details in [Status](#status-and-known-limitations)). Check the right-hand column before you go on: if it does
 not match, fix that step, because the next one depends on it.
 
 | # | Do | You should see |
@@ -530,6 +530,7 @@ tokens: that is off by default, and such a log must not be shared. The line star
 | The sign-in page does not load or redirects wrongly | The Cognito callback does not match the app's address | `.config` (`COGNITO_REDIRECT_URI`, `APP_PUBLIC_URL`); the stack's `HumanAppCallbackUrlsCsv` |
 | `gateway 403 code=rtg_unavailable` | The interceptor could not get a decision from Reva and denies by design (it never lets a request through unchecked) | The interceptor's log. Find the group with the command below, then read its latest events |
 | `gateway 403` with another code (`policy_denied`, `rtg_rejected`) | Reva decided against the request, or did not accept the token or the user | The interceptor's log; and your Reva store must know this user's id (the Cognito `sub`, or the Entra object id) |
+| `gateway 403` with no code, and the chat says "authorization denied by policy" | AWS refused the call before Reva was asked. Usually the sign-in has expired: with Cognito it lasts an hour | Sign out and sign in again. If it still happens, check that the gateway expects the sign-in you use (the stack's `IdentityProviderInUse` output) |
 | `gateway 424 ... Received error (500) from runtime` | The request reached the agent, and the agent itself failed | The agent runtime's log, below |
 | `ExpiredToken` in a terminal | Temporary AWS keys expired | Refresh them; step 3 |
 | `gateway 424 ... Received error (500) from runtime`, and the agent's log ends `Access to Anthropic models is not allowed for this account` | Bedrock refuses the model call: the account has not accepted the Anthropic agreement in this region, or an organisation policy blocks the model or the region | `aws bedrock get-foundation-model-availability --model-id anthropic.claude-sonnet-4-6 --region "$AWS_REGION"`. If a direct `converse` call from your own terminal fails with the same message in every region and with the `global.` profile too, the block is on the account and only its owner or AWS Support can lift it. If the agreement is missing, update the stack with `CreateModelAccess=true` (it accepts the agreement for the whole account and cannot be undone) or enable the model in the Bedrock console; if a policy blocks it, use another region or ask whoever manages the organisation |
@@ -573,6 +574,30 @@ otherwise it is yours and stays:
 aws secretsmanager delete-secret --secret-id "$SECRET_ARN" --force-delete-without-recovery --region "$AWS_REGION"
 ```
 
+**The agents are not part of the stack.** Step 3 created three agent runtimes, an image repository and a role, and deleting the
+stack leaves them. Delete them too if nothing else uses them:
+
+```bash
+IDS=$(aws bedrock-agentcore-control list-agent-runtimes --region "$AWS_REGION" --output text \
+  --query "agentRuntimes[?contains(['clinical_orders_agent','records_agent','admissions_agent'], agentRuntimeName)].agentRuntimeId" | tr '\t' '\n')
+echo "$IDS"
+echo "$IDS" | while read -r ID; do
+  aws bedrock-agentcore-control delete-agent-runtime --agent-runtime-id "$ID" --region "$AWS_REGION"
+done
+aws ecr delete-repository --repository-name healthsphere-agents --force --region "$AWS_REGION"
+```
+
+The agents take several minutes to go. When `list-agent-runtimes` no longer shows them, delete their logs and their role:
+
+```bash
+echo "$IDS" | while read -r ID; do
+  aws logs delete-log-group --log-group-name "/aws/bedrock-agentcore/runtimes/$ID-DEFAULT" --region "$AWS_REGION"
+done
+ROLE="AgentCore-healthsphere-agent-exec-$AWS_REGION"
+aws iam delete-role-policy --role-name "$ROLE" --policy-name permissions
+aws iam delete-role --role-name "$ROLE"
+```
+
 A stack that failed early may have no outputs. Then set `POOL_ID` and `SECRET_ARN` from the names in the 1c listing
 (`aws cognito-idp list-user-pools --max-results 60 --region "$AWS_REGION"` shows the pool ids).
 
@@ -593,14 +618,18 @@ Confirmed on a real account:
 - Switching a stack to Microsoft Entra ID with `IdentityProvider=entra`, and back to Cognito.
 - Full chat turns with Entra sign-in and with Cognito sign-in, on interceptor 2.0.0: calls allowed, and calls refused by a
   policy that names an agent and a person (Policies 1 and 3 in [`POLICIES.md`](../POLICIES.md)).
+- The intent version of Policy 3: the same question refused at the call to the Records Agent when the patient isn't Lily
+  Armstrong's, and allowed for her own patients.
 - Both ways of asking for approval: the app pausing an order until someone approves it, and a Reva `ask` policy on
-  `sign_order`, approved and rejected.
+  `sign_order`, approved and rejected (Policy 2).
 
 These runs used Amazon Nova Pro (`HS_MODEL_ID`), not the default model.
 
-Covered by offline tests only, so check it in your own account first:
+Not run on AWS with this version, so check them in your own account first:
 
-- The intent version of Policy 3. It needs the skill in Reva, on the Records Agent.
+- The default model.
+- Policy 4. It was run with an earlier build of 2.0.0.
+- Approvals in Slack.
 
 The agents' own Reva check is off in this quickstart (see step 3).
 

@@ -5,7 +5,7 @@
 | Change | What it means for you |
 |---|---|
 | **Reva sees which agent is calling** | In 1.0.0 every call the agents made was judged as the signed-in person's. Policies that name an agent never applied, and nothing said so. Now they apply |
-| **Approvals work with Reva's `ask` policies** | A Reva policy can stop a call until somebody approves it. The app shows Approve and Reject in the chat and on the Tasks page. Slack still works |
+| **Approvals work with Reva's `ask` policies** | A Reva policy can stop a call until somebody approves it. The app shows Approve and Reject in the chat and on the Tasks page. Slack is still supported |
 | **The approved order is the one that gets signed** | 1.0.0 ran the whole request again after an approval, which placed a second order and tried to sign that one |
 | **Microsoft Entra ID sign-in** | Optional. Cognito stays the default. See [ENTRA.md](ENTRA.md) |
 | **Tokens are no longer logged** | 1.0.0 wrote each user's full access token to the app's log |
