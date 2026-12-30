@@ -458,6 +458,7 @@ const HS_GUARDRAILS = [
 const HS_GENERIC_REASONS = ["", "authorization denied by policy", "pdp denied",
                             "denied by policy", "access denied"];
 const HS_FAULT_LABELS = {
+  signin: "Sign in again",
   token: "Couldn't verify this request",
   unavailable: "Authorization service unavailable",
   error: "Authorization error",

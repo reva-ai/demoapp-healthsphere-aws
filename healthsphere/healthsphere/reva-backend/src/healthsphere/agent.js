@@ -188,27 +188,35 @@ async function invokeViaGateway({ user, traceId, target, prompt, bearer, actor, 
 //                    token_unavailable, config_error ...    -> "error" fault
 // Reading every 403 as a deny showed an expired Reva token as "denied by
 // policy" (seen live 2026-11-25, RTG: "API Key V2 token is expired").
-// A 401 comes from the gateway's own JWT authorizer, before the interceptor:
-// the Cognito sign-in token is missing or expired.
+// A 401, or a 403 with NO code, comes from the gateway itself, before the
+// interceptor: every refusal by the interceptor has a code. The sign-in token is
+// missing, expired or not one this gateway accepts, and Reva was never asked
+// (an expired Cognito token got the 403, seen live 2026-12-30).
 function gatewayRefusal(status, raw) {
   let err = {};
   try { err = (JSON.parse(raw) || {}).error || {}; } catch (_) { err = {}; }
-  const code = typeof err.code === "string" ? err.code : "";
+  // On a JSON-RPC route error.code is a number and the cause is in error.data.
+  const code = [err.code, (err.data || {}).code].find((c) => typeof c === "string") || "";
   const message = typeof err.message === "string" && err.message ? err.message
                                                                  : "authorization denied by policy";
   if (status === 401) {
     console.warn("[agent] gateway 401: sign-in token missing or expired");
-    return { fault: "token", text: "Your sign-in has expired, so this request was not sent. " +
-                                    "Sign in again and retry." };
+    return { fault: "signin", text: "Your sign-in has expired, so this request was not sent. " +
+                                     "Sign in again and retry." };
   }
   if (status === 403) {
-    console.warn("[agent] gateway 403" + (code ? " code=" + code : ""));
+    console.warn("[agent] gateway 403" + (code ? " code=" + code : " with no code: Reva was not asked"));
+    if (!code) {
+      return { fault: "signin", text: "AWS refused this request before Reva was asked, so nothing " +
+               "was carried out. The sign-in has most likely expired. Sign out, sign in again " +
+               "and retry." };
+    }
     if (code === "rtg_unavailable") {
       return { fault: "unavailable", text: "The authorization service could not complete this " +
                "check, so the request was not carried out. If it keeps happening, the Reva " +
                "token you signed in with may have expired." };
     }
-    if (code && code !== "policy_denied") {
+    if (code !== "policy_denied") {
       return { fault: "error", text: "This request could not be verified (" + code + "), " +
                                      "so it was not carried out." };
     }

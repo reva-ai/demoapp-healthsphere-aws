@@ -1,6 +1,6 @@
 {
   "name": "reva-healthsphere-backend",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Reva HealthSphere Agentic \u2014 AWS AgentCore governance dashboard",
   "main": "src/server.js",
   "scripts": {

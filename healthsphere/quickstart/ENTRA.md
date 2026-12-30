@@ -123,7 +123,7 @@ row of that chat, not only the first.
 | Microsoft says the redirect address doesn't match | The app's address isn't registered on the web app exactly as in step 1 |
 | Microsoft asks for a client secret | The redirect address was registered as "Web". It has to be a public client address, as in step 1 |
 | Microsoft says the person or an admin has to consent | Step 2 wasn't run, or not by someone allowed to grant consent |
-| Sign-in works, then every question says "Your sign-in has expired" or "authorization denied by policy", with no code after `gateway 403` in the app's log | The gateway still expects Cognito, or another API app. Check the stack's `IdentityProviderInUse` and `EntraApiAppId` outputs |
+| Sign-in works, then every question says "Sign in again" | The gateway still expects Cognito, or another API app. Check the stack's `IdentityProviderInUse` and `EntraApiAppId` outputs |
 | A policy that names a person never applies | Their id differs in one of the three places in step 5, or the interceptor is older than 2.0.0 |
 | The app doesn't start, and the log mentions `HS_IDP` | An `ENTRA_` value is missing from `.config`. Run `connect-stack.sh` again |
 

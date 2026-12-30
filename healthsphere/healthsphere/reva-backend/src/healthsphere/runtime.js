@@ -86,6 +86,7 @@ function extractDenied(data) {
 
 // WHICH hop a policy refused — {resource, reason, hitl} — and whether
 // authorization could not be COMPLETED ("token" | "unavailable" | "error").
+// agent.js adds "signin", for a request the gateway refused before Reva.
 // Same seam, same trap as extractDenied: anything main.py sends that is not
 // named here dies here.
 function extractDeny(data) {
