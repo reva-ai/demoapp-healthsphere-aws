@@ -632,8 +632,6 @@ Not run on AWS with this version, so check them in your own account first:
 
 - The default model.
 - Policy 4. It was run with an earlier build of 2.0.0.
-- The Intent Drift guardrail, which stops the order hidden in a lab report (scenario 7 in the scenario guide). Without the
-  guardrail, the order was placed and its signature waited for approval.
 - Approvals in Slack.
 
 The agents' own Reva check is off in this quickstart (see step 3).
